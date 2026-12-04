@@ -1,0 +1,1423 @@
+---
+title: "Programa para la Evaluación Internacional de Estudiantes (PISA)"
+subtitle: "Análisis Factorial para Datos Mixtos (AFDM)"
+author: "Paola Andrea Molina Aparicio y Brayan Camilo Moreno Villalobos"
+lang: es
+format:
+  html:
+    theme: flatly
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenido"
+    number-sections: true
+    embed-resources: true
+    code-tools: true
+    include-in-header:
+      text: |
+        <style>
+        p {
+          text-align: justify;
+        }
+        h1, h2, h3 {
+          color: #023047;
+        }
+        blockquote {
+          border-left: 4px solid #219EBC;
+          padding-left: 1rem;
+          color: #333333;
+        }
+        </style>
+execute:
+  warning: false
+  message: false
+---
+
+Link a la página web:
+
+<a href="https://paolamolina-a.github.io/proyecto-multivariado-corte1/Corte_3/quarto_corte3.html" target="_blank">Proyecto Multivariado - Corte 3</a>
+
+Link al video de youtube:
+
+<a>Video Presentación - Tercera Entrega</a>
+
+------------------------------------------------------------------------
+
+# Introducción, Objetivo y Estrategia de Agrupamiento
+
+En esta tercera etapa del estudio sobre la base de Alfabetización Financiera de **PISA 2022** aplicamos una estrategia de agrupamiento en espacios factoriales. A diferencia del Corte 2 —donde analizamos por separado la dimensión cuantitativa mediante un Análisis de Componentes Principales (ACP) y la relación entre país y puntaje mediante un Análisis de Correspondencias Simples (ACS)—, aquí integramos en un mismo espacio las variables cuantitativas y cualitativas del estudio mediante un **Análisis Factorial para Datos Mixtos (AFDM)** y construimos una segmentación de estudiantes mediante clasificación jerárquica ascendente de **Ward**.
+
+## Objetivo y Pregunta Guía del Estudio
+
+El hilo conductor de todo el análisis responde a una necesidad concreta de política educativa —pensada para un Ministerio de Educación u organismo encargado de diseñar programas de educación financiera juvenil—:
+
+> **Pregunta guía:** *¿Qué perfiles diferenciados de estudiantes de 15 años emergen al combinar simultáneamente su desempeño cognitivo, su entorno socioeducativo, su inclusión bancaria y sus hábitos y actitudes financieras, y cómo pueden utilizarse estos grupos para focalizar intervenciones educativas?*
+
+Cada decisión metodológica de este documento —desde la depuración de datos faltantes sin imputación artificial y la selección del mayor número posible de variables sustantivas activas, hasta la proyección ilustrativa del país, la región y el género— se subordina a este objetivo. De ese modo, los grupos se forman estrictamente a partir de las capacidades y prácticas financieras de los jóvenes, y solo posteriormente se contrastan con su ubicación geográfica o sexo.
+
+------------------------------------------------------------------------
+
+# Importación, Auditoría y Depuración de Datos
+
+## Importación y Diccionario de Variables de `muestra_10k.csv`
+
+La primera acción del análisis es importar la tabla básica `muestra_10k.csv`, que corresponde a la submuestra aleatoria simple de $N = 10.000$ estudiantes obtenida en el Corte 2 (donde ya se comprobó que las proporciones por país se mantienen estables frente a la base original). Al cargar el archivo mediante ruta relativa se descartan las dos columnas auxiliares de índice generadas al exportar el CSV (`...1` y `...2`) y se conservan las 31 variables propias de PISA 2022: 15 cuantitativas continuas, 15 cualitativas categóricas y 1 identificador único del estudiante (`CNTSTUID`).
+
+```{r}
+#| label: importacion-auditoria
+#| echo: true
+
+library(readr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(knitr)
+library(kableExtra)
+library(FactoMineR)
+library(factoextra)
+library(ggrepel)
+
+
+datos_raw <- read_csv("muestra_10k.csv", show_col_types = FALSE)
+
+options(digits = 3, scipen = 999, knitr.kable.NA = "—")
+
+paleta_pisa <- c("#023047", "#219EBC", "#FB8500", "#2A9D8F", "#E76F51")
+
+# Diccionario de las 15 variables cuantitativas (PISA 2022)
+titulos_cuanti <- c(
+  "PV1FLIT"  = "Puntaje en Alfabetización Financiera",
+  "PV1MATH"  = "Puntaje en Matemática",
+  "PV1READ"  = "Puntaje en Lectura",
+  "ESCS"     = "Estatus Económico, Social y Cultural",
+  "HOMEPOS"  = "Posesiones en el Hogar",
+  "FLCONFIN" = "Confianza en Asuntos Financieros",
+  "ACCESSFP" = "Acceso a Productos Financieros",
+  "FCFMLRTY" = "Familiaridad con Conceptos Financieros",
+  "FLSCHOOL" = "Educación Financiera en el Colegio",
+  "FLFAMILY" = "Involucramiento Familiar en Finanzas",
+  "HISEI"    = "Estatus Ocupacional Máximo de los Padres",
+  "PAREDINT" = "Años Escolares de los Padres (Escala Int.)",
+  "FRINFLFM" = "Influencia de Amigos en Asuntos Financieros",
+  "CREATSCH" = "Ambiente Escolar y de Clase Creativo",
+  "FAMSUPSL" = "Apoyo Familiar para el Aprendizaje Autónomo"
+)
+
+# Diccionario de las 15 variables cualitativas (PISA 2022)
+titulos_quali <- c(
+  "CNT"        = "País de Origen del Estudiante (20 países)",
+  "ST004D01T"  = "Género del Estudiante (Femenino / Masculino)",
+  "ST255Q01JA" = "Cantidad de Libros en el Hogar (7 rangos)",
+  "FL161Q01HA" = "Tenencia de Cuenta Bancaria",
+  "FL161Q02HA" = "Tenencia de Tarjeta de Pago / Débito",
+  "FL169Q05JA" = "Autoeficacia: Sé Administrar mi Dinero",
+  "FL159Q04HA" = "Autonomía: Responsabilidad sobre Dinero Propio",
+  "FL171Q11JA" = "Frecuencia de Ahorro en Cuenta Bancaria",
+  "FL171Q12JA" = "Frecuencia de Ahorro en Casa",
+  "ISCEDP"     = "Nivel y Orientación del Programa Educativo (ISCED)",
+  "FL170Q01JA" = "Frecuencia de Mesada por Tareas del Hogar",
+  "FL163Q02HA" = "Confianza Digital para Controlar Saldo",
+  "ST268Q04JA" = "Percepción: Matemáticas es Fácil para Mí",
+  "IC172Q05JA" = "TIC: Acceso a Recursos Digitales en el Aula",
+  "IC172Q07JA" = "TIC: Soporte Técnico Escolar para Recursos Digitales"
+)
+
+vars_cuanti_all <- names(titulos_cuanti)
+vars_quali_all  <- names(titulos_quali)
+vars_31_pisa    <- c("CNTSTUID", vars_cuanti_all, vars_quali_all)
+
+datos_pisa <- datos_raw %>%
+  select(all_of(vars_31_pisa))
+
+
+auditoria_vars <- data.frame(
+  Variable = vars_31_pisa,
+  Tipo = c(
+    "Identificador",
+    rep("Cuantitativa", length(vars_cuanti_all)),
+    rep("Cualitativa", length(vars_quali_all))
+  ),
+  Descripcion = c(
+    "Identificador único del estudiante en PISA 2022",
+    unname(titulos_cuanti),
+    unname(titulos_quali)
+  ),
+  Total_NAs = sapply(datos_pisa, function(x) sum(is.na(x))),
+  Pct_NA = sapply(datos_pisa, function(x) round(mean(is.na(x)) * 100, 2)),
+  Valores_Unicos = sapply(datos_pisa, function(x) length(unique(na.omit(x)))),
+  row.names = NULL
+)
+
+kable(
+  auditoria_vars,
+  col.names = c("Código", "Naturaleza", "Descripción PISA 2022", "Total NAs", "% NA", "Valores Únicos"),
+  align = c("l", "c", "l", "r", "r", "r"),
+  caption = "Tabla 1. Auditoría estructural y porcentaje de datos faltantes en las 31 variables de muestra_10k.csv (N = 10.000)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  row_spec(which(auditoria_vars$Pct_NA >= 20), bold = TRUE, color = "#E76F51") %>%
+  scroll_box(width = "100%", height = "420px")
+```
+
+La **Tabla 1** confirma que la base contiene las 31 variables esperadas para los $10.000$ estudiantes de los $20$ países participantes. Los puntajes cognitivos (`PV1FLIT`, `PV1MATH`, `PV1READ`), el país (`CNT`) y el programa educativo (`ISCEDP`) presentan $0\%$ de datos faltantes. Sin embargo, cuatro variables destacadas en color coral superan el $20\%$ de valores ausentes: las cuantitativas `FAMSUPSL` ($43.99\%$) y `CREATSCH` ($20.38\%$), y las cualitativas del cuestionario de tecnologías de la información `IC172Q05JA` ($49.52\%$) e `IC172Q07JA` ($49.27\%$). El resto de variables se mantiene por debajo del $19\%$ de omisiones.
+
+## Auditoría de Valores Faltantes por Variable y por País (*Missing by Design*)
+
+Antes de ejecutar el análisis factorial es necesario revisar si los datos faltantes ocurren al azar o si responden al diseño de aplicación de PISA (*Missing by Design*), en el cual algunos países optan por no aplicar determinados módulos del cuestionario de contexto.
+
+```{r}
+#| label: grafico-nas-30-variables
+#| fig.width: 10
+#| fig.height: 7
+
+df_nas_30 <- auditoria_vars %>%
+  filter(Tipo != "Identificador") %>%
+  mutate(
+    Etiqueta = paste0(Variable, " — ", ifelse(nchar(Descripcion) > 38, paste0(substr(Descripcion, 1, 35), "..."), Descripcion)),
+    Estado = ifelse(Pct_NA >= 20, "Módulo opcional (>= 20% NA)", "Núcleo común (< 20% NA)")
+  )
+
+ggplot(df_nas_30, aes(x = reorder(Etiqueta, Pct_NA), y = Pct_NA, fill = Estado)) +
+  geom_col(color = "white", width = 0.72) +
+  geom_text(
+    aes(label = sprintf("%.1f%% (%s)", Pct_NA, format(Total_NAs, big.mark = "."))),
+    hjust = -0.08, size = 2.8, fontface = "bold", color = "#023047"
+  ) +
+  coord_flip(ylim = c(0, max(df_nas_30$Pct_NA) * 1.24)) +
+  scale_fill_manual(values = c(
+    "Módulo opcional (>= 20% NA)" = "#E76F51",
+    "Núcleo común (< 20% NA)"      = "#023047"
+  )) +
+  labs(
+    title = "Porcentaje de Datos Faltantes (NAs) en las 30 Variables Mixtas",
+    subtitle = "Submuestra PISA 2022 (N = 10.000 estudiantes; en coral se destacan los módulos opcionales)",
+    x = NULL,
+    y = "Porcentaje de Datos Faltantes (%)",
+    fill = "Diagnóstico"
+  ) +
+  theme_minimal(base_size = 10.5) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.text.y = element_text(size = 8.5, color = "black"),
+    legend.position = "top",
+    panel.grid.major.y = element_blank()
+  )
+```
+
+El gráfico de barras evidencia una separación clara entre dos grupos de variables. En la parte superior se concentran los cuatro indicadores con mayor volumen de vacíos (`IC172Q05JA`, `IC172Q07JA`, `FAMSUPSL` y `CREATSCH`), que acumulan entre $2.038$ y $4.952$ registros faltantes. Debajo de ese umbral aparecen las variables de actitudes y hábitos financieros del cuestionario común (entre $12.9\%$ y $18.6\%$ de NAs), seguidas por las variables del hogar (`HISEI`, `PAREDINT`, `ESCS`, `HOMEPOS`, `ST255Q01JA`) y los indicadores con cobertura completa. Para verificar si los vacíos superiores al $20\%$ provienen de módulos no administrados por países enteros, cruzamos el porcentaje de NAs contra `CNT` en la **Tabla 2**.
+
+```{r}
+#| label: tabla-missing-by-design
+
+
+vars_30 <- c(vars_cuanti_all, setdiff(vars_quali_all, "CNT"))
+dicc_30 <- c(titulos_cuanti, titulos_quali)
+
+tabla_mbd <- datos_pisa %>%
+  group_by(CNT) %>%
+  summarise(across(all_of(vars_30), ~ round(mean(is.na(.)) * 100, 1)), .groups = "drop") %>%
+  pivot_longer(cols = -CNT, names_to = "Variable", values_to = "Pct_NA") %>%
+  filter(Pct_NA >= 50) %>%
+  mutate(
+    Tipo = ifelse(Variable %in% vars_cuanti_all, "Cuantitativa", "Cualitativa"),
+    Descripcion = dicc_30[Variable]
+  ) %>%
+  arrange(desc(Pct_NA), Variable, CNT) %>%
+  select(CNT, Variable, Tipo, Descripcion, Pct_NA)
+
+kable(
+  tabla_mbd,
+  col.names = c("País (CNT)", "Variable", "Tipo", "Descripción", "% de NA en el País"),
+  align = c("c", "l", "c", "l", "r"),
+  caption = "Tabla 2. Evidencia de Missing by Design: combinaciones País x Variable con >= 50% de omisión"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  scroll_box(width = "100%", height = "380px")
+```
+
+La **Tabla 2** confirma que la concentración de datos faltantes responde al diseño institucional de la prueba en tres bloques específicos:
+
+1.  **Módulo opcional TIC (`IC172Q05JA` e `IC172Q07JA`):** Seis países —Emiratos Árabes (`ARE`), Canadá (`CAN`), Países Bajos (`NLD`), Noruega (`NOR`), Perú (`PER`) y Portugal (`PRT`)— registran exactamente $100\%$ de valores ausentes porque no administraron el cuestionario opcional de familiaridad TIC.
+2.  **Módulos opcionales cuantitativos (`FAMSUPSL` y `CREATSCH`):** República Checa (`CZE`), Dinamarca (`DNK`) y Noruega (`NOR`) no aplicaron `FAMSUPSL` ($100\%$ de NA, mientras Brasil y Perú superan el $51\%$), y Estados Unidos (`USA`) omitió `CREATSCH` ($100\%$ de NA).
+3.  **Bloque socioeconómico en Costa Rica (`CRI`):** Como ya se identificó en el Corte 2, Costa Rica presenta $100\%$ de datos faltantes en `ESCS`, `HISEI` y `PAREDINT`.
+
+## Depuración Metodológica e Impacto sobre la Retención Muestral
+
+En línea con el objetivo de segmentar a los estudiantes a partir de información empírica real —evitando imputaciones sintéticas que distorsionarían las correlaciones y las distancias $\chi^2$ en el AFDM—, aplicamos tres reglas de depuración:
+
+- **Exclusión de las 4 variables de módulos opcionales (`FAMSUPSL`, `CREATSCH`, `IC172Q05JA` e `IC172Q07JA`):** Al retirar estas cuatro columnas se conserva la información de $9$ países que habrían desaparecido por completo en un borrado por listas.
+- **Exclusión de Costa Rica (`CRI`):** Se retiran los $349$ registros de Costa Rica para mantener el bloque socioeconómico (`ESCS`, `HISEI`, `PAREDINT`) como variables activas en los $19$ países restantes, dado que el capital familiar es un eje clave para responder nuestra pregunta guía.
+- **Selección de casos completos (`na.omit()`) sobre el núcleo depurado:** Conservamos los estudiantes con registros completos en las $24$ variables activas y las variables de contexto (`CNT`, `ST004D01T`), y recodificamos las cualitativas con etiquetas breves y únicas en español para facilitar la lectura de tablas, planos y la posterior caracterización de grupos.
+
+```{r}
+#| label: depuracion-y-construccion-base-afdm
+#| echo: true
+
+vars_cuanti_act <- c(
+  "PV1FLIT", "PV1MATH", "PV1READ", "ESCS", "HOMEPOS",
+  "FLCONFIN", "ACCESSFP", "FCFMLRTY", "FLSCHOOL", "FLFAMILY",
+  "HISEI", "PAREDINT", "FRINFLFM"
+)
+
+vars_quali_act <- c(
+  "ST255Q01JA", "FL161Q01HA", "FL161Q02HA", "FL169Q05JA", "FL159Q04HA",
+  "FL171Q11JA", "FL171Q12JA", "ISCEDP", "FL170Q01JA", "FL163Q02HA", "ST268Q04JA"
+)
+
+
+df_ingenuo <- datos_pisa %>%
+  select(all_of(c(vars_cuanti_all, vars_quali_all))) %>%
+  na.omit()
+
+
+base_afdm <- datos_pisa %>%
+  filter(CNT != "CRI") %>%
+  select(all_of(vars_cuanti_act), all_of(vars_quali_act), CNT, ST004D01T) %>%
+  na.omit() %>%
+  mutate(
+    ST255Q01JA = factor(
+      ST255Q01JA, levels = 1:7,
+      labels = c("Lib:0", "Lib:1-10", "Lib:11-25", "Lib:26-100", "Lib:101-200", "Lib:201-500", "Lib:>500")
+    ),
+    FL161Q01HA = factor(
+      FL161Q01HA, levels = 1:3,
+      labels = c("CtaBco:Si", "CtaBco:No", "CtaBco:NoSabe")
+    ),
+    FL161Q02HA = factor(
+      FL161Q02HA, levels = 1:3,
+      labels = c("TarjDeb:Si", "TarjDeb:No", "TarjDeb:NoSabe")
+    ),
+    FL169Q05JA = factor(
+      FL169Q05JA, levels = 1:4,
+      labels = c("GestDin:MuyDes", "GestDin:Des", "GestDin:Acu", "GestDin:MuyAcu")
+    ),
+    FL159Q04HA = factor(
+      FL159Q04HA, levels = 1:4,
+      labels = c("RespDin:MuyDes", "RespDin:Des", "RespDin:Acu", "RespDin:MuyAcu")
+    ),
+    FL171Q11JA = factor(
+      FL171Q11JA, levels = 1:5,
+      labels = c("AhoBco:Nunca", "AhoBco:Anual", "AhoBco:Mensual", "AhoBco:Semanal", "AhoBco:Diario")
+    ),
+    FL171Q12JA = factor(
+      FL171Q12JA, levels = 1:5,
+      labels = c("AhoCasa:Nunca", "AhoCasa:Anual", "AhoCasa:Mensual", "AhoCasa:Semanal", "AhoCasa:Diario")
+    ),
+    ISCEDP = factor(
+      ISCEDP, levels = c(244, 344, 354),
+      labels = c("ISCED:SecBajaGen", "ISCED:SecAltaGen", "ISCED:SecAltaVoc")
+    ),
+    FL170Q01JA = factor(
+      FL170Q01JA, levels = 1:5,
+      labels = c("Mesada:Nunca", "Mesada:Anual", "Mesada:Mensual", "Mesada:Semanal", "Mesada:Diario")
+    ),
+    FL163Q02HA = factor(
+      FL163Q02HA, levels = 1:4,
+      labels = c("ConfDig:Nada", "ConfDig:Poco", "ConfDig:Conf", "ConfDig:MuyConf")
+    ),
+    ST268Q04JA = factor(
+      ST268Q04JA, levels = 1:4,
+      labels = c("MatFacil:MuyDes", "MatFacil:Des", "MatFacil:Acu", "MatFacil:MuyAcu")
+    ),
+    CNT = factor(CNT),
+    Region = factor(case_when(
+      CNT %in% c("PER", "BRA") ~ "América Latina",
+      CNT %in% c("CAN", "USA") ~ "Norteamérica",
+      CNT %in% c("ESP", "PRT", "ITA", "AUT", "BEL", "NLD", "DNK", "NOR") ~ "Europa Occidental",
+      CNT %in% c("POL", "HUN", "CZE", "BGR") ~ "Europa Oriental",
+      CNT %in% c("MYS", "SAU", "ARE") ~ "Asia / Medio Oriente",
+      TRUE ~ "Otros"
+    )),
+    Genero = factor(ifelse(ST004D01T == 1, "Femenino", "Masculino"))
+  ) %>%
+  select(all_of(vars_cuanti_act), all_of(vars_quali_act), CNT, Region, Genero) %>%
+  as.data.frame()
+
+tabla_impacto <- data.frame(
+  Criterio = c(
+    "Variables cuantitativas activas",
+    "Variables cualitativas activas",
+    "Países representados en el espacio factorial",
+    "Países perdidos por Missing by Design",
+    "Estudiantes completos (filas activas)",
+    "Retención muestral respecto a N = 10.000"
+  ),
+  Sin_Depurar = c(
+    "15 variables",
+    "13 variables (+ CNT, Género)",
+    paste(length(unique(df_ingenuo$CNT)), "países"),
+    "10 países (ARE, CAN, CRI, CZE, DNK, NLD, NOR, PER, PRT, USA)",
+    format(nrow(df_ingenuo), big.mark = "."),
+    sprintf("%.1f%%", 100 * nrow(df_ingenuo) / nrow(datos_pisa))
+  ),
+  Depurada_AFDM = c(
+    "13 variables",
+    "11 variables (47 modalidades)",
+    paste(length(unique(base_afdm$CNT)), "países"),
+    "1 país (CRI — sin bloque socioeconómico)",
+    format(nrow(base_afdm), big.mark = "."),
+    sprintf("%.1f%%", 100 * nrow(base_afdm) / nrow(datos_pisa))
+  ),
+  check.names = FALSE
+)
+
+kable(
+  tabla_impacto,
+  col.names = c("Criterio de Evaluación", "Borrado por Listas sin Depurar", "Matriz Depurada (base_afdm)"),
+  align = c("l", "c", "c"),
+  caption = "Tabla 3. Impacto de la depuración de patrones Missing by Design sobre la cobertura muestral del AFDM"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(2, bold = TRUE, color = "#E76F51") %>%
+  column_spec(3, bold = TRUE, color = "#2A9D8F")
+```
+
+La **Tabla 3** resume el efecto práctico de esta depuración. Aplicar `na.omit()` directamente sobre las 30 variables originales habría eliminado la mitad de los países participantes, dejando apenas $2.189$ estudiantes en $10$ países ($21.9\%$ de retención). Con la depuración por diseño, la matriz **`base_afdm`** conserva $6.429$ estudiantes ($64.3\%$) distribuidos en $19$ países y asegura que todas las modalidades cualitativas activas tengan tamaños muestrales suficientes (la menos frecuente reúne $252$ estudiantes, es decir, el $3.92\%$ de la muestra), evitando distorsiones por categorías raras.
+
+------------------------------------------------------------------------
+
+# Análisis Factorial para Datos Mixtos (`FactoMineR::FAMD`)
+
+## Selección e Identificación de Roles (Activos y Suplementarios)
+
+En concordancia con la pregunta guía del estudio, buscamos incluir como variables activas la mayor cantidad posible de indicadores cuantitativos y cualitativos que describen las competencias, recursos y comportamientos financieros del estudiante, reservando las variables de contexto externo como suplementarias. La **Tabla 4** detalla los roles asignados.
+
+| Elemento en el AFDM | Rol Asignado | Cantidad | Variables / Detalle | Justificación Metodológica |
+|:--------------|:--------------|:-------------:|:--------------|:--------------|
+| **Estudiantes completos** | Filas activas | $6.429$ | Observaciones completas en $19$ países (`base_afdm`). | Conforman la nube de individuos sobre la cual se calcula la inercia factorial y se construyen los conglomerados sin imputación artificial. |
+| **Desempeño, capital socioeducativo e índices financieros** | Columnas activas cuantitativas | $13$ variables | `PV1FLIT`, `PV1MATH`, `PV1READ`, `ESCS`, `HOMEPOS`, `FLCONFIN`, `ACCESSFP`, `FCFMLRTY`, `FLSCHOOL`, `FLFAMILY`, `HISEI`, `PAREDINT`, `FRINFLFM`. | Capturan de manera continua el rendimiento académico, los recursos del hogar y los índices de confianza, acceso y socialización financiera. |
+| **Recursos culturales, inclusión bancaria, hábitos y actitudes** | Columnas activas cualitativas | $11$ variables ($47$ modalidades) | `ST255Q01JA`, `FL161Q01HA`, `FL161Q02HA`, `FL169Q05JA`, `FL159Q04HA`, `FL171Q11JA`, `FL171Q12JA`, `ISCEDP`, `FL170Q01JA`, `FL163Q02HA`, `ST268Q04JA`. | Incorporan información directa sobre cuenta bancaria, tarjeta débito, ahorro en banco y en casa, mesada, confianza digital, libros en el hogar, facilidad percibida en matemáticas y orientación educativa (`ISCEDP`). |
+| **Contexto territorial y demográfico** | Columnas suplementarias (`sup.var`) | $3$ variables ($26$ categorías) | `CNT` ($19$ países), `Region` ($5$ bloques geográficos) y `Genero` ($2$ categorías recodificadas de `ST004D01T`). | Se proyectan de forma ilustrativa para contrastar diferencias geográficas y de género sin intervenir en el cálculo de los ejes ni forzar que los grupos repliquen fronteras nacionales. |
+| **Identificadores y módulos *Missing by Design*** | Excluidos | $1$ ID / $4$ variables / $1$ país | `CNTSTUID` (e índices del CSV), `FAMSUPSL`, `CREATSCH`, `IC172Q05JA`, `IC172Q07JA`, y Costa Rica (`CRI`). | El identificador no aporta información analítica; las 4 variables opcionales y `CRI` se excluyen por omisión estructural del diseño de PISA 2022. |
+
+: Tabla 4. Resumen de roles asignados a filas y columnas en el Análisis Factorial para Datos Mixtos (AFDM).
+
+La distribución de roles de la **Tabla 4** responde directamente al hilo conductor del estudio: las 24 variables activas ($13$ cuantitativas y $11$ cualitativas) cubren todos los factores pedagógicos, socioeconómicos y conductuales sobre los que una entidad educativa puede diseñar intervenciones, mientras que mantener `CNT`, `Region` y `Genero` como suplementarias asegura que la segmentación refleje perfiles estudiantiles comparables entre países y no una simple clasificación por origen geográfico.
+
+## Elección del AFDM y Justificación de No Transformación Previa
+
+Nuestra matriz activa combina simultáneamente 13 variables cuantitativas continuas en unidades heterogéneas (puntajes PISA de $0$ a $1.000$, índices centrados en $0$, años escolares de $3$ a $16$ y prestigio ocupacional de $11$ a $89$) y 11 variables cualitativas que suman $47$ modalidades. Ante esta estructura mixta, aplicamos el **Análisis Factorial para Datos Mixtos (AFDM)** con `FactoMineR::FAMD` sin transformar manualmente las variables continuas:
+
+1.  **No se discretizan las variables cuantitativas:** Convertir variables continuas como `PV1FLIT`, `PV1MATH` o `ESCS` en intervalos para ejecutar un ACM exigiría definir cortes arbitrarios, perdería información sobre la variabilidad interna de los puntajes e incrementaría innecesariamente el número de dimensiones.
+2.  **No se estandarizan manualmente antes del análisis:** El algoritmo del AFDM equilibra internamente la influencia de ambos tipos de variables. Para las cuantitativas centra y reduce cada columna ($\mu = 0, \sigma^2 = 1$), otorgándole una inercia igual a $1$ (equivalente al ACP normado). Para las cualitativas construye la tabla disyuntiva completa ponderando cada indicadora de la modalidad $k$ por $1/\sqrt{p_k}$ (donde $p_k$ es la proporción de estudiantes en la modalidad $k$, como en el ACM).
+3.  **Inercia total y escala común:** Con esta ponderación, cada variable cuantitativa aporta $1$ unidad de inercia y cada variable cualitativa con $m_q$ modalidades aporta $m_q - 1$ unidades, para una inercia total de: $$I_{\text{total}} = p_{\text{cuanti}} + \sum_{q=1}^{Q} (m_q - 1) = 13 + (47 - 11) = 49$$ De esta manera, las correlaciones al cuadrado $r^2(x_j, F_s)$ de las cuantitativas y las razones de correlación $\eta^2(y_q, F_s)$ de las cualitativas se evalúan sobre la misma escala $[0, 1]$ dentro de un único espacio factorial.
+
+## Descomposición de la Inercia y Valores Propios
+
+Ejecutamos primero el AFDM completo (`ncp = 49`) para examinar todos los valores propios ($\lambda_s$), su porcentaje de varianza explicada y la caída acumulada de la inercia.
+
+```{r}
+#| label: famd-tabla-autovalores
+#| echo: true
+
+
+res_afdm_full <- FAMD(
+  base    = base_afdm,
+  ncp     = 49,
+  sup.var = 25:27,
+  graph   = FALSE
+)
+
+eig_afdm <- get_eigenvalue(res_afdm_full)
+
+
+tabla_eig_afdm <- data.frame(
+  Dimension = paste("Dimensión", 1:20),
+  Autovalor = round(eig_afdm[1:20, 1], 3),
+  Var_Pct   = round(eig_afdm[1:20, 2], 2),
+  Var_Acum  = round(eig_afdm[1:20, 3], 2),
+  row.names = NULL
+)
+
+kable(
+  tabla_eig_afdm,
+  col.names = c("Dimensión Factorial", "Valor Propio (λ)", "% Varianza Explicada", "% Varianza Acumulada"),
+  align = c("l", "r", "r", "r"),
+  caption = "Tabla 5. Primeros 20 valores propios y descomposición de la inercia total del AFDM (I_total = 49)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  row_spec(1:5, bold = TRUE, color = "#023047") %>%
+  scroll_box(width = "100%", height = "380px")
+```
+
+La **Tabla 5** muestra cómo se reparte la inercia total de $49$ unidades a lo largo de las primeras $20$ dimensiones. Como es habitual cuando se combinan variables cuantitativas con un bloque amplio de $47$ modalidades cualitativas, los porcentajes individuales de varianza resultan más pequeños que en un ACP de $13$ variables debido al mayor denominador ($49$). Aun así, los valores propios muestran una jerarquía clara: la Dimensión 1 ($\lambda_1 = 4.751$, $9.70\%$) y la Dimensión 2 ($\lambda_2 = 3.370$, $6.88\%$) concentran el $16.57\%$ de la inercia total, seguidas por las Dimensiones 3, 4 y 5 ($\lambda_3 = 2.196$, $\lambda_4 = 2.065$ y $\lambda_5 = 1.876$), que elevan la inercia acumulada al $29.10\%$. A partir de la Dimensión 6 ($\lambda_6 = 1.449$, $2.96\%$) los valores propios descienden de manera muy gradual y se aproximan al promedio teórico ($\bar{\lambda} = 1$, equivalente a $2.04\%$ por dimensión).
+
+```{r}
+#| label: famd-histograma-valores-propios
+#| echo: true
+#| fig.width: 10
+#| fig.height: 5.2
+
+
+fviz_eig(
+  res_afdm_full,
+  ncp       = 20,
+  choice    = "variance",
+  addlabels = TRUE,
+  ylim      = c(0, max(eig_afdm[, 2]) + 2.5),
+  barfill   = "#023047",
+  barcolor  = "#023047",
+  linecolor = "#FB8500",
+  ggtheme   = theme_minimal(base_size = 11),
+  main      = "Histograma de Valores Propios del AFDM (Primeras 20 de 49 Dimensiones)"
+) +
+  geom_hline(
+    yintercept = 100 / nrow(eig_afdm),
+    linetype   = "dashed",
+    color      = "#E76F51",
+    linewidth  = 0.85
+  ) +
+  annotate(
+    "text",
+    x = 16.5, y = (100 / nrow(eig_afdm)) + 0.75,
+    label = sprintf("Inercia promedio (λ = 1 → %.2f%%)", 100 / nrow(eig_afdm)),
+    color = "#E76F51", fontface = "bold", size = 3.3
+  ) +
+  labs(
+    x = "Dimensiones Factoriales",
+    y = "Porcentaje de Varianza Explicada (%)"
+  ) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title = element_text(face = "bold")
+  )
+```
+
+El **Histograma de Valores Propios** ilustra visualmente dos caídas relevantes en la inercia explicada. La primera separa al primer plano factorial (Dimensiones 1 y 2) del resto de ejes, confirmando su idoneidad para la visualización bidimensional del análisis factorial en este Paso 1. La segunda caída marcada aparece justo entre la Dimensión 5 ($3.83\%$) y la Dimensión 6 ($2.96\%$): a partir de la sexta barra las alturas decrecen casi en línea recta hacia la línea punteada de inercia promedio ($2.04\%$), criterio que retomaremos en el Paso 2 para definir los ejes retenidos en el agrupamiento.
+
+## Ayudas Numéricas del Primer Plano Factorial (Activas y Suplementarias)
+
+Para interpretar los ejes con respaldo numérico sin saturar el documento con tablas extensas, presentamos extractos de las **10 filas más relevantes** (en el caso de variables, modalidades y países, ordenadas por su peso en el plano $Dim\ 1 \times Dim\ 2$; en individuos, las primeras 10 observaciones activas). Cada pestaña incluye su tabla y su lectura inmediata.
+
+::: panel-tabset
+### Cuantitativas Activas (Top 10)
+
+```{r}
+#| label: tabla-ayudas-cuanti
+#| echo: true
+
+q_res <- res_afdm_full$quanti.var
+
+tabla_cuanti_10 <- data.frame(
+  Codigo   = rownames(q_res$coord),
+  Variable = titulos_cuanti[rownames(q_res$coord)],
+  Coord_D1 = round(q_res$coord[, 1], 3),
+  Ctr_D1   = round(q_res$contrib[, 1], 2),
+  Cos2_D1  = round(q_res$cos2[, 1], 3),
+  Coord_D2 = round(q_res$coord[, 2], 3),
+  Ctr_D2   = round(q_res$contrib[, 2], 2),
+  Cos2_D2  = round(q_res$cos2[, 2], 3),
+  Ctr_P12  = round(q_res$contrib[, 1] + q_res$contrib[, 2], 2),
+  row.names = NULL
+) %>%
+  arrange(desc(Ctr_P12)) %>%
+  head(10) %>%
+  select(-Ctr_P12)
+
+kable(
+  tabla_cuanti_10,
+  col.names = c("Código", "Variable Cuantitativa", "Coord D1", "Ctr D1 (%)", "Cos² D1", "Coord D2", "Ctr D2 (%)", "Cos² D2"),
+  align = c("l", "l", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 6. Extracto de las 10 variables cuantitativas activas con mayor contribución al primer plano factorial"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(c(4, 7), bold = TRUE, color = "#023047") %>%
+  scroll_box(width = "100%")
+```
+
+La **Tabla 6** muestra una división clara entre los dos bloques de variables cuantitativas. Sobre la Dimensión 1 se concentran las contribuciones y correlaciones más altas de estatus socioeconómico y rendimiento cognitivo: `ESCS` ($r = 0.794$, $13.27\%$ de contribución, $\cos^2 = 0.630$), `PV1MATH` ($r = 0.749$, $11.80\%$), `PV1FLIT` ($r = 0.734$, $11.34\%$), `HOMEPOS` ($r = 0.715$, $10.75\%$), `PV1READ` ($r = 0.699$, $10.28\%$) y `HISEI` ($r = 0.580$, $7.07\%$). En contraste, la Dimensión 2 está impulsada casi por completo por las variables de exposición y práctica financiera: `ACCESSFP` ($r = 0.657$, $12.81\%$), `FLCONFIN` ($r = 0.605$, $10.85\%$), `FLFAMILY` ($r = 0.562$, $9.36\%$) y `FLSCHOOL` ($r = 0.478$, $6.79\%$), cuyas contribuciones en el primer eje son prácticamente nulas (inferiores al $1.7\%$).
+
+### Cualitativas Activas (Top 10 Variables y Modalidades)
+
+```{r}
+#| label: tabla-ayudas-quali-vars
+#| echo: true
+
+
+v_all <- res_afdm_full$var
+idx_qvar <- rownames(v_all$coord) %in% vars_quali_act
+
+tabla_qvar_10 <- data.frame(
+  Codigo   = rownames(v_all$coord)[idx_qvar],
+  Variable = titulos_quali[rownames(v_all$coord)[idx_qvar]],
+  Eta2_D1  = round(v_all$coord[idx_qvar, 1], 3),
+  Ctr_D1   = round(v_all$contrib[idx_qvar, 1], 2),
+  Cos2_D1  = round(v_all$cos2[idx_qvar, 1], 3),
+  Eta2_D2  = round(v_all$coord[idx_qvar, 2], 3),
+  Ctr_D2   = round(v_all$contrib[idx_qvar, 2], 2),
+  Cos2_D2  = round(v_all$cos2[idx_qvar, 2], 3),
+  Ctr_P12  = round(v_all$contrib[idx_qvar, 1] + v_all$contrib[idx_qvar, 2], 2),
+  row.names = NULL
+) %>%
+  arrange(desc(Ctr_P12)) %>%
+  head(10) %>%
+  select(-Ctr_P12)
+
+kable(
+  tabla_qvar_10,
+  col.names = c("Código", "Variable Cualitativa", "η² D1", "Ctr D1 (%)", "Cos² D1", "η² D2", "Ctr D2 (%)", "Cos² D2"),
+  align = c("l", "l", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 7A. Extracto de las 10 variables cualitativas activas con mayor contribución al plano 1-2"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(c(4, 7), bold = TRUE, color = "#219EBC") %>%
+  scroll_box(width = "100%")
+```
+
+En la **Tabla 7A** se observa que las variables cualitativas complementan de manera directa la estructura de ambos ejes. En la Dimensión 1 sobresale la cantidad de libros en el hogar (`ST255Q01JA`, $\eta^2 = 0.376$, contribución de $7.92\%$), seguida por la tenencia de tarjeta de débito (`FL161Q02HA`, $3.43\%$), la tenencia de cuenta bancaria (`FL161Q01HA`, $3.34\%$) y la confianza digital (`FL163Q02HA`, $3.18\%$). En la Dimensión 2 predominan las prácticas y percepciones financieras cotidianas: frecuencia de mesada (`FL170Q01JA`, $\eta^2 = 0.327$, $9.71\%$), ahorro en cuenta bancaria (`FL171Q11JA`, $\eta^2 = 0.304$, $9.01\%$), confianza digital (`FL163Q02HA`, $\eta^2 = 0.273$, $8.09\%$) y autoeficacia en el manejo del dinero (`FL169Q05JA`, $4.54\%$).
+
+```{r}
+#| label: tabla-ayudas-quali-cats
+#| echo: true
+
+
+qc_res <- res_afdm_full$quali.var
+
+tabla_qcat_10 <- data.frame(
+  Modalidad = rownames(qc_res$coord),
+  Coord_D1  = round(qc_res$coord[, 1], 3),
+  Ctr_D1    = round(qc_res$contrib[, 1], 2),
+  Cos2_D1   = round(qc_res$cos2[, 1], 3),
+  Coord_D2  = round(qc_res$coord[, 2], 3),
+  Ctr_D2    = round(qc_res$contrib[, 2], 2),
+  Cos2_D2   = round(qc_res$cos2[, 2], 3),
+  Ctr_P12   = round(qc_res$contrib[, 1] + qc_res$contrib[, 2], 2),
+  row.names = NULL
+) %>%
+  arrange(desc(Ctr_P12)) %>%
+  head(10) %>%
+  select(-Ctr_P12)
+
+kable(
+  tabla_qcat_10,
+  col.names = c("Modalidad Cualitativa", "Coord D1", "Ctr D1 (%)", "Cos² D1", "Coord D2", "Ctr D2 (%)", "Cos² D2"),
+  align = c("l", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 7B. Extracto de las 10 modalidades cualitativas activas con mayor contribución al plano 1-2"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(c(3, 6), bold = TRUE, color = "#219EBC")
+```
+
+La **Tabla 7B** detalla los signos de las modalidades que más aportan al primer plano. En la Dimensión 1 se oponen modalidades de bajo capital cultural y desconexión financiera (`Lib:1-10` en $-1.797$, `ConfDig:Nada` en $-1.327$, `GestDin:MuyDes` en $-1.918$, `TarjDeb:No` en $-0.825$) frente a modalidades de mayor inclusión y confianza (`ConfDig:MuyConf` en $+1.240$, `TarjDeb:Si` en $+0.837$, `AhoBco:Diario` en $+0.811$). Sobre la Dimensión 2 el contraste vertical opone las conductas más intensivas (`Mesada:Diario` en $+3.615$ con $5.55\%$ de contribución y $\cos^2 = 0.444$; `AhoBco:Diario` en $+1.667$; `ConfDig:MuyConf` en $+1.340$; `GestDin:MuyAcu` en $+1.211$) contra la ausencia de confianza y de hábitos de ahorro (`ConfDig:Nada` en $-1.968$, `AhoBco:Nunca` en $-1.103$ y `Mesada:Nunca` en $-0.770$).
+
+### Individuos Activos (Primeros 10)
+
+```{r}
+#| label: tabla-ayudas-individuos
+#| echo: true
+
+ind_res <- res_afdm_full$ind
+
+tabla_ind_10 <- data.frame(
+  Estudiante = paste("Est.", 1:10),
+  Pais       = as.character(base_afdm$CNT[1:10]),
+  Region     = as.character(base_afdm$Region[1:10]),
+  Coord_D1   = round(ind_res$coord[1:10, 1], 3),
+  Ctr_D1     = round(ind_res$contrib[1:10, 1], 4),
+  Coord_D2   = round(ind_res$coord[1:10, 2], 3),
+  Ctr_D2     = round(ind_res$contrib[1:10, 2], 4),
+  Cos2_P12   = round(rowSums(ind_res$cos2[1:10, 1:2]), 3),
+  row.names  = NULL
+)
+
+kable(
+  tabla_ind_10,
+  col.names = c("Observación", "País", "Región", "Coord D1", "Ctr D1 (%)", "Coord D2", "Ctr D2 (%)", "Cos² Plano 1-2"),
+  align = c("l", "c", "l", "r", "r", "r", "r", "r"),
+  caption = "Tabla 8. Extracto de los primeros 10 individuos activos en el primer plano factorial del AFDM"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  )
+```
+
+La **Tabla 8** ilustra el comportamiento individual de los primeros 10 estudiantes de la matriz activa. Como la muestra cuenta con $6.429$ observaciones, la contribución promedio por estudiante en cada eje es muy reducida ($100 / 6.429 \approx 0.0156\%$), pero los perfiles alejados del centro de gravedad alcanzan calidades de representación apreciables en el plano 1-2. Destacan el **Est. 2 (`POL`)** en el extremo negativo del primer eje ($Dim\ 1 = -4.833$, $\cos^2 = 0.217$), en contraste directo con el **Est. 4 (`POL`)** en el primer cuadrante ($Dim\ 1 = +3.462$, $Dim\ 2 = +1.475$, $\cos^2 = 0.290$), lo cual refleja la amplia diversidad de perfiles dentro de un mismo país. Asimismo, el **Est. 8 (`ARE`)** sobresale en el extremo superior del eje vertical ($Dim\ 2 = +7.764$, $\cos^2 = 0.538$), mientras que el **Est. 1 (`ESP`)** se ubica muy cerca del origen ($[-0.605, -0.317]$, $\cos^2 = 0.015$), representando un perfil cercano al promedio global.
+
+### Categorías Suplementarias (Región, Género y Top 10 Países)
+
+```{r}
+#| label: tabla-ayudas-sup-rg
+#| echo: true
+
+sup_res <- res_afdm_full$quali.sup
+
+
+cats_rg <- c(levels(base_afdm$Region), levels(base_afdm$Genero))
+tabla_sup_rg <- data.frame(
+  Categoria = cats_rg,
+  Variable  = c(rep("Region", length(levels(base_afdm$Region))), rep("Genero", length(levels(base_afdm$Genero)))),
+  Coord_D1  = round(sup_res$coord[cats_rg, 1], 3),
+  Cos2_D1   = round(sup_res$cos2[cats_rg, 1], 3),
+  Vtest_D1  = round(sup_res$v.test[cats_rg, 1], 2),
+  Coord_D2  = round(sup_res$coord[cats_rg, 2], 3),
+  Cos2_D2   = round(sup_res$cos2[cats_rg, 2], 3),
+  Vtest_D2  = round(sup_res$v.test[cats_rg, 2], 2),
+  row.names = NULL
+)
+
+kable(
+  tabla_sup_rg,
+  col.names = c("Categoría Suplementaria", "Variable", "Coord D1", "Cos² D1", "v-test D1", "Coord D2", "Cos² D2", "v-test D2"),
+  align = c("l", "c", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 9A. Coordenadas, cosenos cuadrados y valores test (v-test) de Región y Género como variables suplementarias"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(c(5, 8), bold = TRUE, color = "#023047")
+```
+
+La **Tabla 9A** muestra que todas las regiones difieren significativamente del origen en la Dimensión 1 ($|v\text{-test}| > 1.96$): **Europa Occidental** ($+13.27$), **Norteamérica** ($+11.23$) y **Europa Oriental** ($+5.16$) se ubican en el semieje positivo, mientras que **América Latina** ($-23.20$) y **Asia / Medio Oriente** ($-12.72$) se sitúan en el polo negativo. En la Dimensión 2, **Asia / Medio Oriente** ($+6.16$) y **América Latina** ($+2.51$) registran valores positivos significativos frente a **Europa Occidental** ($-5.62$). En cuanto a `Genero`, aunque la separación en el Eje 1 es leve ($\pm 2.96$), en el Eje 2 aparece una diferencia marcada: los estudiantes de género **Masculino** se sitúan en el lado positivo ($+8.82$) y las mujeres (`Femenino`) en el lado negativo ($-8.82$).
+
+```{r}
+#| label: tabla-ayudas-sup-cnt
+#| echo: true
+
+
+cats_cnt <- levels(base_afdm$CNT)
+tabla_sup_cnt_10 <- data.frame(
+  Pais      = cats_cnt,
+  Coord_D1  = round(sup_res$coord[cats_cnt, 1], 3),
+  Cos2_D1   = round(sup_res$cos2[cats_cnt, 1], 3),
+  Vtest_D1  = round(sup_res$v.test[cats_cnt, 1], 2),
+  Coord_D2  = round(sup_res$coord[cats_cnt, 2], 3),
+  Cos2_D2   = round(sup_res$cos2[cats_cnt, 2], 3),
+  Vtest_D2  = round(sup_res$v.test[cats_cnt, 2], 2),
+  Mag_Vtest = abs(sup_res$v.test[cats_cnt, 1]) + abs(sup_res$v.test[cats_cnt, 2]),
+  row.names = NULL
+) %>%
+  arrange(desc(Mag_Vtest)) %>%
+  head(10) %>%
+  select(-Mag_Vtest)
+
+kable(
+  tabla_sup_cnt_10,
+  col.names = c("País (CNT)", "Coord D1", "Cos² D1", "v-test D1", "Coord D2", "Cos² D2", "v-test D2"),
+  align = c("c", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 9B. Extracto de los 10 países suplementarios con mayor significancia estadística (|v-test|) en el plano 1-2"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(c(4, 7), bold = TRUE, color = "#2A9D8F")
+```
+
+La **Tabla 9B** detalla los 10 países que más se apartan del perfil promedio global en el primer plano. En el extremo positivo del Eje 1 sobresalen **Noruega** (`NOR`, $v\text{-test}_{D1} = +11.24$, $v\text{-test}_{D2} = +4.77$), **Canadá** (`CAN`, $+12.08$), **Países Bajos** (`NLD`, $+9.00$, $+3.38$) y **Dinamarca** (`DNK`, $+8.73$, $+2.81$). En el polo negativo del Eje 1 lideran **Malasia** (`MYS`, $-14.62$), **Perú** (`PER`, $-17.09$), **Brasil** (`BRA`, $-14.96$) y **Arabia Saudita** (`SAU`, $-8.50$), aunque Malasia ($+5.48$) y Arabia Saudita ($+4.60$) se desplazan significativamente hacia arriba en el Eje 2. Por su parte, **Italia** (`ITA`, $v\text{-test}_{D2} = -9.13$) y **Portugal** (`PRT`, $v\text{-test}_{D2} = -5.49$) destacan por su desplazamiento hacia el semieje negativo de la Dimensión 2.
+:::
+
+## Representaciones Gráficas del Primer Plano Factorial (`Dim 1 vs Dim 2`)
+
+Para complementar las ayudas numéricas, presentamos las salidas gráficas del primer plano factorial organizadas en tres bloques: variables y modalidades activas, nube de individuos activos, y categorías suplementarias con elipses de concentración.
+
+### (a) Mapa de Variables Mixtas, Círculo de Correlaciones y Modalidades Cualitativas
+
+::: panel-tabset
+#### Cuadrado de Relaciones (Todas las Variables)
+
+```{r}
+#| label: famd-mapa-variables-global
+#| echo: true
+#| fig.width: 9
+#| fig.height: 6.5
+
+fviz_famd_var(
+  res_afdm_full,
+  choice        = "var",
+  repel         = TRUE,
+  col.var       = "contrib",
+  gradient.cols = c("#2A9D8F", "#FB8500", "#E76F51"),
+  ggtheme       = theme_minimal(base_size = 11),
+  title         = "Cuadrado de Relaciones (AFDM): Variables Cuantitativas y Cualitativas Activas"
+) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title = element_text(face = "bold")
+  )
+```
+
+El **Cuadrado de Relaciones** proyecta en una escala común $[0, 1]$ las $13$ variables cuantitativas (en triángulos, según $r^2$) y las $11$ cualitativas (en círculos, según $\eta^2$). Se observa una clara estructura en "L": sobre el eje horizontal se concentran `ESCS`, `PV1MATH`, `PV1FLIT`, `HOMEPOS`, `PV1READ`, `ST255Q01JA`, `HISEI` y `PAREDINT`, mientras que pegadas al eje vertical se agrupan `ACCESSFP`, `FLCONFIN`, `FL170Q01JA`, `FLFAMILY`, `FL171Q11JA`, `FL163Q02HA` y `FLSCHOOL`. En la esquina cercana al origen aparecen `ISCEDP`, `FL159Q04HA` y `ST268Q04JA`, lo que indica que su información principal se expresa en dimensiones posteriores (Dimensiones 3 a 5).
+
+#### Variables Cuantitativas Activas
+
+```{r}
+#| label: famd-circulo-cuantitativas
+#| echo: true
+#| fig.width: 8.5
+#| fig.height: 6.5
+
+fviz_famd_var(
+  res_afdm_full,
+  choice        = "quanti.var",
+  repel         = TRUE,
+  col.var       = "contrib",
+  gradient.cols = c("#2A9D8F", "#FB8500", "#E76F51"),
+  ggtheme       = theme_minimal(base_size = 11),
+  title         = "Círculo de Correlaciones: 13 Variables Cuantitativas Activas (Dim 1 vs Dim 2)"
+) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title = element_text(face = "bold")
+  )
+```
+
+En el **Círculo de Correlaciones** se distinguen dos haces de vectores casi perpendiculares entre sí. Hacia la derecha apuntan estrechamente agrupados el estatus socioeconómico (`ESCS`, `HOMEPOS`, `HISEI`, `PAREDINT`) y los tres puntajes de desempeño (`PV1MATH`, `PV1FLIT`, `PV1READ`), confirmando su fuerte correlación positiva. Hacia arriba se orientan `ACCESSFP`, `FLCONFIN`, `FLFAMILY`, `FLSCHOOL` y `FRINFLFM`, formando ángulos cercanos a $90^\circ$ respecto al bloque socioeducativo; esto demuestra que la exposición práctica a educación y productos financieros varía con independencia del nivel académico y de los recursos del hogar. La familiaridad conceptual (`FCFMLRTY`) ocupa una posición diagonal intermedia entre ambos bloques.
+
+#### Modalidades Cualitativas (Top 20)
+
+```{r}
+#| label: famd-modalidades-cualitativas
+#| echo: true
+#| fig.width: 9.5
+#| fig.height: 6.8
+
+fviz_famd_var(
+  res_afdm_full,
+  choice        = "quali.var",
+  select.var    = list(contrib = 20),
+  repel         = TRUE,
+  col.var       = "contrib",
+  gradient.cols = c("#219EBC", "#FB8500", "#E76F51"),
+  ggtheme       = theme_minimal(base_size = 11),
+  title         = "Proyección de las 20 Modalidades Cualitativas Activas Más Contributivas (Dim 1 vs Dim 2)"
+) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title = element_text(face = "bold")
+  )
+```
+
+La proyección de las 20 modalidades más contributivas permite seguir con claridad los gradientes ordinales dentro del plano. De izquierda a derecha avanza la disponibilidad de libros (`Lib:0` y `Lib:1-10` a la izquierda frente a `Lib:101-200` y `Lib:201-500` a la derecha) y la inclusión bancaria (`CtaBco:No` y `TarjDeb:No` frente a `CtaBco:Si` y `TarjDeb:Si`). De abajo hacia arriba se despliegan la confianza digital y la autogestión (`ConfDig:Nada` y `GestDin:MuyDes` en el tercer cuadrante frente a `ConfDig:MuyConf` y `GestDin:MuyAcu` en el primero), culminando en la parte superior con las modalidades de mayor frecuencia de práctica financiera (`AhoBco:Diario` y `Mesada:Diario`).
+:::
+
+### (b) Nube de Individuos Activos ($n = 6.429$ Estudiantes)
+
+```{r}
+#| label: famd-nube-individuos
+#| echo: true
+#| fig.width: 9.5
+#| fig.height: 6.5
+
+fviz_famd_ind(
+  res_afdm_full,
+  geom          = "point",
+  pointsize     = 0.8,
+  alpha.ind     = 0.16,
+  col.ind       = "cos2",
+  gradient.cols = c("#8ECAE6", "#219EBC", "#023047"),
+  invisible     = "quali.var",
+  ggtheme       = theme_minimal(base_size = 11),
+  title         = "Nube de Individuos Activos en el Primer Plano del AFDM (n = 6.429 estudiantes)"
+) +
+  labs(color = "Calidad (cos²)") +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title = element_text(face = "bold")
+  )
+```
+
+La nube de los $6.429$ estudiantes, graficada mediante puntos con baja opacidad (`alpha.ind = 0.16`) para evitar superposición de etiquetas, muestra una distribución continua con mayor densidad alrededor del centro de gravedad $(0, 0)$ y una cola alargada hacia el semieje positivo de la Dimensión 2. Los individuos situados cerca del origen presentan valores bajos de $\cos^2$ (tonos celestes), ya que sus perfiles se asemejan al promedio muestral o se diferencian en ejes posteriores. En cambio, los puntos azul oscuro en los cuatro extremos periféricos concentran las mayores calidades de representación sobre el plano 1-2 y reflejan perfiles estudiantiles fuertemente polarizados.
+
+### (c) Proyección de Categorías Suplementarias y Elipses de Concentración
+
+::: panel-tabset
+#### Elipses por Región Geográfica
+
+```{r}
+#| label: famd-elipses-region
+#| echo: true
+#| fig.width: 9.5
+#| fig.height: 6.5
+
+fviz_famd_ind(
+  res_afdm_full,
+  habillage       = "Region",
+  geom            = "point",
+  invisible       = "quali.var",
+  addEllipses     = TRUE,
+  ellipse.type    = "norm",
+  ellipse.level   = 0.95,
+  pointsize       = 0.7,
+  alpha.ind       = 0.12,
+  mean.point      = TRUE,
+  mean.point.size = 4.5,
+  palette         = c("#E76F51", "#FB8500", "#023047", "#2A9D8F", "#219EBC"),
+  legend.title    = "Región",
+  ggtheme         = theme_minimal(base_size = 11),
+  title           = "Proyección Suplementaria por Región Geográfica (Elipses Normales al 95%)"
+) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    legend.position = "right"
+  )
+```
+
+Las elipses de concentración al $95\%$ por `Region` muestran dos fenómenos simultáneos. Por un lado, los centroides regionales marcan una separación horizontal clara en el Eje 1 entre **Norteamérica** y **Europa Occidental** a la derecha frente a **América Latina** en el extremo izquierdo, mientras **Asia / Medio Oriente** se desplaza hacia arriba en el Eje 2. Por otro lado, el amplio traslape entre las cinco elipses evidencia una gran dispersión intra-regional: en todos los bloques geográficos existen estudiantes tanto de alto como de bajo perfil financiero, lo que justifica agrupar individuos por sus características reales y no por su región.
+
+#### Elipses por Género
+
+```{r}
+#| label: famd-elipses-genero
+#| echo: true
+#| fig.width: 9
+#| fig.height: 6.2
+
+fviz_famd_ind(
+  res_afdm_full,
+  habillage       = "Genero",
+  geom            = "point",
+  invisible       = "quali.var",
+  addEllipses     = TRUE,
+  ellipse.type    = "norm",
+  ellipse.level   = 0.95,
+  pointsize       = 0.7,
+  alpha.ind       = 0.12,
+  mean.point      = TRUE,
+  mean.point.size = 4.5,
+  palette         = c("#E76F51", "#023047"),
+  legend.title    = "Género",
+  ggtheme         = theme_minimal(base_size = 11),
+  title           = "Proyección Suplementaria por Género (Elipses Normales al 95%)"
+) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    legend.position = "right"
+  )
+```
+
+Las elipses por `Genero` se superponen casi por completo en todo el plano, mostrando que la distribución global de hombres y mujeres abarca rangos muy similares. No obstante, al contrastar los centroides junto con la **Tabla 9A**, se observa un desplazamiento estadísticamente significativo a lo largo del eje vertical: el centroide masculino se sitúa ligeramente por encima del origen ($Dim\ 2 = +0.210$, $v\text{-test} = +8.82$) y el femenino por debajo ($Dim\ 2 = -0.195$, $v\text{-test} = -8.82$), señalando que, a igualdad de desempeño cognitivo, los hombres reportan mayores niveles de confianza y exposición práctica en asuntos financieros.
+
+#### Centroides de los 19 Países (`CNT`)
+
+```{r}
+#| label: famd-centroides-paises
+#| echo: true
+#| fig.width: 9.5
+#| fig.height: 6.5
+
+mapa_reg <- base_afdm %>%
+  distinct(CNT, Region)
+
+df_cnt_sup <- data.frame(
+  CNT    = levels(base_afdm$CNT),
+  Dim1   = res_afdm_full$quali.sup$coord[levels(base_afdm$CNT), 1],
+  Dim2   = res_afdm_full$quali.sup$coord[levels(base_afdm$CNT), 2],
+  Vtest1 = res_afdm_full$quali.sup$v.test[levels(base_afdm$CNT), 1],
+  stringsAsFactors = FALSE
+) %>%
+  left_join(mapa_reg, by = "CNT")
+
+ggplot(df_cnt_sup, aes(x = Dim1, y = Dim2, color = Region)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey60") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey60") +
+  geom_point(size = 3.6) +
+  geom_text_repel(aes(label = CNT), fontface = "bold", size = 3.6, box.padding = 0.35, show.legend = FALSE) +
+  scale_color_manual(values = c("#E76F51", "#FB8500", "#023047", "#2A9D8F", "#219EBC")) +
+  labs(
+    title    = "Centroides Suplementarios de los 19 Países en el Primer Plano del AFDM",
+    subtitle = "Posición promedio ilustrativa sin intervenir en la geometría de los ejes",
+    x        = sprintf("Dimensión 1 (%.2f%%)", eig_afdm[1, 2]),
+    y        = sprintf("Dimensión 2 (%.2f%%)", eig_afdm[2, 2]),
+    color    = "Región"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title = element_text(face = "bold")
+  )
+```
+
+El plano de centroides nacionales revela diferencias internas relevantes dentro de cada bloque regional que no se aprecian al observar únicamente las elipses agregadas. Dentro de Europa Occidental, los países nórdicos y Países Bajos (`NOR`, `NLD`, `DNK`) ocupan el primer cuadrante (valores positivos en ambos ejes), mientras que los países mediterráneos (`ESP`, `ITA`, `PRT`) se ubican en la zona inferior (valores negativos en la Dimensión 2). En el cuadrante superior izquierdo coinciden `MYS`, `SAU`, `BRA`, `PER` y `BGR`, que combinan menor capital socioeducativo y rendimiento promedio con niveles intermedios o altos en la dimensión de exposición práctica.
+:::
+
+## Síntesis Interpretativa del Primer Plano Factorial (Relaciones Activas y Suplementarias)
+
+Integrando las ayudas numéricas (**Tablas 6 a 9**) y los planos factoriales anteriores, sintetizamos las cuatro relaciones estructurales de los elementos activos junto con la interpretación de las variables suplementarias:
+
+1.  **Relaciones de elementos fila y elementos columna con respecto a los ejes:**
+    - La **Dimensión 1 (*Capital Socioeducativo, Rendimiento Cognitivo e Inclusión Básica*,** $9.70\%$, $\lambda_1 = 4.751$) opone hacia la derecha a los estudiantes y variables asociados con alto estatus socioeconómico (`ESCS`, `HOMEPOS`, `HISEI`, `PAREDINT`), puntajes altos en matemáticas, lectura y alfabetización financiera (`PV1MATH`, `PV1FLIT`, `PV1READ`), amplia disponibilidad de libros (`Lib:201-500`) y tenencia de cuenta y tarjeta (`CtaBco:Si`, `TarjDeb:Si`), frente al rezago socioeducativo y cultural (`Lib:0`, `Lib:1-10`) a la izquierda. En las filas de la **Tabla 8**, el Est. 4 (`POL`, $Dim\ 1 = +3.462$) y el Est. 6 (`ARE`, $+2.017$) se alinean con el polo positivo del eje, mientras que el Est. 2 (`POL`, $-4.833$) y el Est. 7 (`PER`, $-2.514$) se posicionan en el polo negativo.
+    - La **Dimensión 2 (*Acceso, Confianza y Socialización Financiera Práctica*,** $6.88\%$, $\lambda_2 = 3.370$) separa hacia arriba a los indicadores de acceso práctico (`ACCESSFP`), confianza (`FLCONFIN`, `ConfDig:MuyConf`), diálogo familiar y escolar (`FLFAMILY`, `FLSCHOOL`), mesada frecuente (`Mesada:Diario`) y ahorro bancario frecuente (`AhoBco:Diario`), frente a la falta de confianza digital (`ConfDig:Nada`) y la ausencia de ahorro (`AhoBco:Nunca`) en la parte inferior. En las filas, el Est. 8 (`ARE`, $Dim\ 2 = +7.764$, $\cos^2 = 0.538$) representa un caso extremo sobre el semieje superior, en oposición al Est. 10 (`AUT`, $Dim\ 2 = -1.773$).
+2.  **Relaciones entre elementos fila (semejanzas y contrastes entre estudiantes):**
+    - La nube de $6.429$ individuos presenta una concentración densa alrededor del origen (perfiles intermedios como el Est. 1 `ESP` en $[-0.605, -0.317]$) y una mayor dispersión hacia el cuadrante superior. Al comparar observaciones concretas de la **Tabla 8**, se identifican estudiantes de países distintos con perfiles muy próximos entre sí —por ejemplo, Est. 3 (`SAU`, $[+1.745, -1.330]$), Est. 6 (`ARE`, $[+2.017, -0.997]$) y Est. 10 (`AUT`, $[+1.576, -1.773]$) comparten el cuarto cuadrante—, mientras que estudiantes de un mismo país pueden ubicarse en extremos opuestos, como ocurre entre Est. 2 (`POL`, $[-4.833, -0.778]$) y Est. 4 (`POL`, $[+3.462, +1.475]$). Esto confirma que la variabilidad individual supera las fronteras nacionales.
+3.  **Relaciones entre elementos columna (asociaciones entre variables y modalidades):**
+    - Dentro del bloque socioeducativo existe una correlación positiva estrecha entre `ESCS`, `HOMEPOS`, `HISEI`, `PAREDINT` y las tres pruebas cognitivas (`PV1FLIT`, `PV1MATH`, `PV1READ`), estrechamente acompañadas por los rangos altos de libros (`Lib:101-200`, `Lib:201-500`) y la bancarización básica (`CtaBco:Si`, `TarjDeb:Si`).
+    - En paralelo, las variables prácticas (`ACCESSFP`, `FLCONFIN`, `FLFAMILY`, `FLSCHOOL`, `FL170Q01JA`, `FL171Q11JA`, `FL163Q02HA`) se asocian fuertemente entre sí pero son prácticamente ortogonales al primer bloque. En términos de política educativa, recibir clases de finanzas, tener mesada o percibir confianza práctica no garantiza automáticamente altos puntajes en las pruebas PISA si no se acompaña de competencias sólidas en matemática y lectura.
+4.  **Relaciones entre elementos fila y elementos columna (asociación de individuos con los polos de las variables):**
+    - Al cruzar la nube de estudiantes con el plano de variables, los jóvenes del primer cuadrante (como Est. 4 `POL`, con `ESCS = 1.36`, `Lib:201-500`, `CtaBco:Si` y `FLCONFIN = 1.89`) combinan respaldo socioeducativo, bancarización y confianza financiera. Los del cuarto cuadrante (como Est. 3 `SAU`, Est. 6 `ARE` y Est. 10 `AUT`, todos por encima de $600$ puntos en `PV1FLIT` pero con `CtaBco:No` y `AhoBco:Nunca`) exhiben alto rendimiento académico con baja vinculación bancaria práctica. En el tercer cuadrante (como Est. 2 `POL`, con `PV1FLIT = 346.6`, `ESCS = -1.97`, `Lib:0` y `FLCONFIN = -1.92`) confluyen vulnerabilidad socioeducativa y baja confianza financiera. Finalmente, los individuos del extremo superior (como Est. 8 `ARE`, con `ACCESSFP = 4.65`, `Mesada:Diario` y `AhoBco:Diario`, pero `PV1FLIT = 258.4`) muestran alta actividad práctica junto a un desempeño cognitivo bajo.
+5.  **Elementos suplementarios (`CNT`, `Region`, `Genero`) respecto a los ejes y a las variables activas:**
+    - **Norteamérica** y los países nórdicos y del centro de **Europa Occidental** (`NOR`, `NLD`, `DNK`, `CAN`, `AUT`) se asocian con el polo positivo de `ESCS`, `PV1FLIT`, `PV1MATH`, `CtaBco:Si`, `TarjDeb:Si` y `ConfDig:MuyConf`.
+    - Los países mediterráneos de Europa Occidental (`ESP`, `ITA`, `PRT`) presentan niveles intermedios en el Eje 1 pero se desplazan hacia el polo negativo de las variables de práctica y bancarización juvenil (`ACCESSFP`, `AhoBco:Nunca`, `FLCONFIN`).
+    - **América Latina** (`PER`, `BRA`) se vincula con valores bajos en `ESCS`, `HOMEPOS`, libros en el hogar (`Lib:0`, `Lib:1-10`) y puntajes cognitivos, mientras que **Asia / Medio Oriente** (`MYS`, `SAU`) combina menor puntaje promedio con mayores niveles de exposición escolar/familiar (`FLSCHOOL`, `FLFAMILY`, `ACCESSFP`) y frecuencia de mesada.
+    - En `Genero`, la asociación de los hombres con el polo positivo del Eje 2 refleja mayores niveles reportados en `FLCONFIN`, `ACCESSFP` y `ConfDig:MuyConf`, mientras que las mujeres se proyectan hacia el polo opuesto de confianza práctica pese a mantener niveles comparables en rendimiento cognitivo.
+
+# Reflexión y Decisión del Número de Ejes a Retener para el Agrupamiento
+
+Antes de agrupar a los $6.429$ estudiantes debemos definir cuántos ejes factoriales (`ejes_ret`) se conservan para calcular las distancias entre individuos. Retener las $49$ dimensiones completas incorporaría en el agrupamiento los últimos ejes de baja inercia, que recogen variaciones aleatorias y contrastes residuales entre modalidades, deteriorando la estabilidad de los grupos. Por otro lado, conservar únicamente los dos primeros ejes ($16.57\%$ de la inercia) dejaría por fuera información relevante sobre hábitos de ahorro, desconocimiento financiero extremo y bancarización formal presente en los ejes siguientes.
+
+Con base en la **Tabla 5** y el **Histograma de Valores Propios**, decidimos retener **`ejes_ret = 5`** dimensiones a partir de tres criterios complementarios:
+
+1.  **Caída de inercia (salto relativo en los valores propios):** Las cinco primeras dimensiones exhiben valores propios claramente superiores a la media ($\lambda_1 = 4.751$, $\lambda_2 = 3.370$, $\lambda_3 = 2.196$, $\lambda_4 = 2.065$ y $\lambda_5 = 1.876$). Entre la **Dimensión 5 y la Dimensión 6** ocurre un salto relativo de $-22.8\%$ ($\lambda_5 = 1.876 \to \lambda_6 = 1.449$), después del cual la secuencia desciende de forma muy lenta y uniforme ($\lambda_6 = 1.449$, $\lambda_7 = 1.395$, $\lambda_8 = 1.286, \dots, \lambda_{16} = 1.007$), comportamiento típico del ruido residual en matrices mixtas.
+2.  **Interpretabilidad de los cinco ejes seleccionados:** Cada una de las cinco dimensiones aporta un componente claro a la pregunta guía del estudio (capital socioeducativo y rendimiento, socialización financiera práctica, intensidad de ahorro y autonomía, desconocimiento financiero extremo y tenencia bancaria formal junto con orientación educativa).
+3.  **Filtrado de ruido previo al agrupamiento:** Con `ejes_ret = 5` se conservan $14.257$ unidades de inercia ($29.10\%$ de la inercia total de $49$ dimensiones) y se descartan los $44$ ejes residuales, suavizando las coordenadas individuales antes de aplicar el algoritmo jerárquico de Ward.
+
+```{r}
+#| label: paso2-retencion-ejes-famd
+#| echo: true
+
+
+ejes_ret <- 5
+
+
+res_afdm <- FAMD(
+  base    = base_afdm,
+  ncp     = ejes_ret,
+  sup.var = 25:27,
+  graph   = FALSE
+)
+
+
+tabla_5_ejes <- data.frame(
+  Eje = paste0("Dim ", 1:ejes_ret),
+  Valor_Propio = round(res_afdm$eig[1:ejes_ret, 1], 3),
+  Var_Pct      = round(res_afdm$eig[1:ejes_ret, 2], 2),
+  Var_Acum     = round(res_afdm$eig[1:ejes_ret, 3], 2),
+  Variables_Dominantes = c(
+    "ESCS, PV1MATH, PV1FLIT, HOMEPOS, PV1READ, Libros (ST255Q01JA), HISEI",
+    "ACCESSFP, FLCONFIN, Mesada (FL170Q01JA), FLFAMILY, Ahorro Bco, Conf. Digital, FLSCHOOL",
+    "Ahorro Bancario/Casa (FL171), Autoeficacia (FL169), Autonomía (FL159), Conf. Digital",
+    "Desconocimiento extremo (GestDin:MuyDes, CtaBco/TarjDeb:NoSabe) vs. contraste ESCS–Puntaje",
+    "Inclusión bancaria formal (CtaBco:Si/No, TarjDeb:Si/No, AhoBco:Nunca) e ISCED Vocacional"
+  ),
+  Interpretacion = c(
+    "Capital socioeducativo y rendimiento cognitivo",
+    "Acceso, confianza y socialización financiera práctica",
+    "Hábitos intensivos de ahorro y autonomía financiera",
+    "Desconexión y desconocimiento financiero extremo",
+    "Bancarización formal y trayectoria educativa"
+  ),
+  row.names = NULL
+)
+
+kable(
+  tabla_5_ejes,
+  col.names = c("Eje", "λ", "% Var.", "% Acum.", "Variables y Modalidades Líderes", "Interpretación Conceptual"),
+  align = c("c", "r", "r", "r", "l", "l"),
+  caption = "Tabla 10. Resumen de los 5 ejes factoriales retenidos (ejes_ret = 5) sobre los que operará el agrupamiento"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1, bold = TRUE, color = "#023047")
+```
+
+La **Tabla 10** confirma la coherencia matemática entre la descomposición de la **Tabla 5** y el objeto `res_afdm` ejecutado con `ncp = 5`: la suma de los cinco valores propios equivale exactamente a $14.257$ unidades ($29.10\%$ acumulado). Además, justifica por qué no bastaba retener solo dos ejes: las Dimensiones 3, 4 y 5 aportan el $12.52\%$ adicional de inercia y permiten que el agrupamiento distinga matices clave como la frecuencia de ahorro, el desconocimiento de productos bancarios y la diferencia entre estar o no bancarizado.
+
+------------------------------------------------------------------------
+
+# Evaluación de Necesidad de Preagrupamiento (*K-means* Previo)
+
+En la estrategia de agrupamiento sobre coordenadas factoriales es necesario decidir si conviene ejecutar un **preagrupamiento previo por *k-means*** —formando varios cientos o miles de microgrupos antes del algoritmo jerárquico— o si el método de Ward puede aplicarse directamente sobre los individuos.
+
+En este estudio **no se realiza un preagrupamiento previo por *k-means*** por tres razones prácticas y metodológicas:
+
+1.  **Tamaño muestral manejable (**$n = 6.429$ estudiantes): El preagrupamiento es necesario cuando la matriz cuenta con decenas o cientos de miles de observaciones (como la base completa de PISA de $97.983$ estudiantes, cuya matriz de distancias exigiría $\approx 4.80 \times 10^9$ pares y más de $38\text{ GB}$ de memoria RAM). Nuestra base depurada contiene $6.429$ estudiantes —dentro del rango operativo de $1.000$ a $10.000$ individuos—, por lo que la matriz de distancias euclidianas sobre $5$ ejes tiene $\frac{6.429 \times 6.428}{2} = 20.662.806$ pares ($\approx 165\text{ MB}$), que `FactoMineR::HCPC` (mediante `flashClust::hclust`) calcula directamente en menos de diez segundos.
+2.  **Exactitud del árbol jerárquico:** Trabajar directamente sobre las coordenadas factoriales de los $6.429$ estudiantes evita aproximar distancias individuales mediante centroides de microgrupos y elimina cualquier sensibilidad a semillas aleatorias antes de construir la jerarquía.
+3.  **Línea base limpia para la consolidación del Paso 6:** Mantener la clasificación jerárquica pura (`consol = FALSE` en los Pasos 4 y 5) permite medir con exactitud, en el Paso 6, cuánta inercia inter-clases se gana al aplicar posteriormente la consolidación por *k-means* sobre los centros de gravedad de la partición de Ward.
+
+------------------------------------------------------------------------
+
+# Agrupamiento Jerárquico con el Método de Ward
+
+Aplicamos la clasificación jerárquica ascendente con el criterio de **Ward** directamente sobre las coordenadas de los $6.429$ estudiantes en los $5$ ejes retenidos (`res_afdm`), manteniendo `consol = FALSE` para inspeccionar el dendrograma completo y la estructura natural de fusiones.
+
+```{r}
+#| label: paso4-ward-dendrograma
+#| echo: true
+#| fig.width: 10.5
+#| fig.height: 6.2
+
+
+res_ward <- HCPC(
+  res      = res_afdm,
+  nb.clust = -1,
+  consol   = FALSE,
+  graph    = FALSE
+)
+
+
+hc_ward <- res_ward$call$t$tree
+
+
+op <- par(no.readonly = TRUE)
+par(mar = c(2.5, 4.5, 3.5, 1.5))
+plot(
+  hc_ward,
+  labels = FALSE,
+  hang   = -1,
+  col    = "#023047",
+  main   = "Dendrograma Jerárquico de Ward sobre los 5 Ejes Retenidos del AFDM (n = 6.429)",
+  xlab   = "",
+  sub    = "",
+  ylab   = "Índice de Nivel / Ganancia de Inercia (Ward)"
+)
+mtext("6.429 estudiantes ordenados según el árbol jerárquico ascendente", side = 1, line = 0.8, cex = 0.9, col = "#333333")
+par(op)
+```
+
+### Reflexión Analítica sobre la Estructura del Árbol de Ward
+
+El dendrograma obtenido bajo el criterio de Ward —que en cada paso une las dos clases que producen el menor aumento en la inercia intra-clase— presenta una estructura jerárquica equilibrada, con ramas principales bien delimitadas y sin efecto de encadenamiento (*chaining*):
+
+- **Primera división principal (**$\Delta_1 = 2.080$): En la parte superior del árbol se separan dos grandes ramas con una altura muy superior a las demás fusiones: la rama izquierda agrupa $2.101$ estudiantes ($32.7\%$) y la rama derecha reúne los $4.328$ estudiantes restantes ($67.3\%$).
+- **Subdivisiones de la rama derecha (**$\Delta_2 = 1.236$ y $\Delta_3 = 1.103$): Al descender por la rama derecha se separa primero un bloque compacto de $1.086$ estudiantes ($16.9\%$) frente a un bloque central de $3.242$ ($50.4\%$). Poco más abajo, ese bloque central se divide en dos ramas casi del mismo tamaño: $1.596$ ($24.8\%$) y $1.646$ estudiantes ($25.6\%$).
+- **Subdivisión de la rama izquierda (**$\Delta_4 = 0.911$): De manera paralela, la rama izquierda de $2.101$ estudiantes se divide en dos ramas equilibradas de $1.034$ ($16.1\%$) y $1.067$ estudiantes ($16.6\%$).
+- **Fusiones inferiores:** Por debajo de una altura cercana a $0.60$, las uniones ocurren en saltos progresivamente menores y muy parejos, señalando que cortes más bajos solo subdividen subgrupos internos dentro de las cinco ramas principales.
+
+------------------------------------------------------------------------
+
+# Decisión del Número de Grupos ($k$) y Corte del Árbol de Ward
+
+## Tabla y Diagrama de Ganancia de Inercia Inter-clases
+
+Para definir el número óptimo de grupos (`k_optimo`) de forma objetiva analizamos `res_ward$call$t$inert.gain`, donde la posición $m$ mide la ganancia de inercia inter-clases ($\Delta_{m \to m+1}$) al pasar de $m$ a $m + 1$ grupos (o, leído de abajo hacia arriba, la pérdida de inercia al unir $m + 1$ grupos en $m$).
+
+```{r}
+#| label: paso5-tabla-inercia
+#| echo: true
+
+inert_gain <- res_ward$call$t$inert.gain
+within_vec <- res_ward$call$t$within
+inercia_5d <- within_vec[1] 
+
+k_optimo <- 5
+
+
+tabla_inercia_ward <- data.frame(
+  k               = 1:10,
+  Transicion      = c("— (Muestra total)", paste0(1:9, " → ", 2:10)),
+  Inercia_Intra   = round(within_vec[1:10], 4),
+  Inercia_Inter   = round(inercia_5d - within_vec[1:10], 4),
+  Pct_Explicada   = round(100 * (inercia_5d - within_vec[1:10]) / inercia_5d, 2),
+  Ganancia_Delta  = c(NA, round(inert_gain[1:9], 4)),
+  Razon_Siguiente = c(NA, round(inert_gain[2:9] / inert_gain[1:8], 3), NA),
+  Caida_Pct       = c(NA, round((1 - inert_gain[2:9] / inert_gain[1:8]) * 100, 1), NA),
+  row.names       = NULL
+)
+
+kable(
+  tabla_inercia_ward,
+  col.names = c(
+    "Grupos (k)", "Partición", "Inercia Intra (Wk)", "Inercia Inter (Bk)",
+    "% Inercia Explicada", "Ganancia Δ (k-1 → k)", "Razón Δ(k→k+1) / Δ(k-1→k)", "Caída al siguiente paso (%)"
+  ),
+  align = c("c", "c", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 11. Descomposición de inercia intra/inter-clases y saltos relativos en el árbol de Ward (k = 1 a 10)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  row_spec(k_optimo, bold = TRUE, background = "#E0F2F7", color = "#023047") %>%
+  scroll_box(width = "100%")
+```
+
+La **Tabla 11** muestra cómo se reduce la inercia intra-clase ($W_k$) y aumenta la inercia inter-clases ($B_k$) desde $k = 1$ hasta $k = 10$ grupos sobre el total de $14.257$ unidades retenidas en las 5 dimensiones. Se aprecia que las primeras cuatro divisiones aportan ganancias altas y relativamente sostenidas ($\Delta = 2.080$, $1.236$, $1.103$ y $0.911$), alcanzando un $37.38\%$ de inercia explicada en $k = 5$. Al pasar a $k = 6$, la ganancia marginal desciende a $0.594$ (una caída del $34.8\%$ frente al paso anterior), y las particiones de $k = 6$ a $k = 9$ aportan incrementos decrecientes entre $0.497$ y $0.425$.
+
+```{r}
+#| label: paso5-grafico-ganancia-inercia
+#| echo: true
+#| fig.width: 10
+#| fig.height: 5.5
+
+
+df_gain_plot <- data.frame(
+  Paso     = 1:15,
+  Etiqueta = paste0(1:15, "→", 2:16),
+  Ganancia = inert_gain[1:15],
+  Estado   = ifelse(1:15 <= (k_optimo - 1), "Divisiones retenidas (hasta k = 5)", "Divisiones residuales (k >= 6)")
+)
+df_gain_plot$Etiqueta <- factor(df_gain_plot$Etiqueta, levels = df_gain_plot$Etiqueta)
+
+ggplot(df_gain_plot, aes(x = Etiqueta, y = Ganancia, fill = Estado)) +
+  geom_col(color = "white", width = 0.72) +
+  geom_text(
+    aes(label = sprintf("%.3f", Ganancia)),
+    vjust = -0.45, size = 3.0, fontface = "bold", color = "#023047"
+  ) +
+  geom_vline(xintercept = k_optimo - 0.5, linetype = "dashed", color = "#FB8500", linewidth = 1.0) +
+  annotate(
+    "label",
+    x = k_optimo + 2.1, y = max(df_gain_plot$Ganancia) * 0.78,
+    label = "Corte óptimo: k = 5 grupos\n(Caída de -34.8% en la ganancia:\n0.911 → 0.594)",
+    fill = "#FFF8F0", color = "#023047", fontface = "bold", size = 3.3, label.size = 0.4
+  ) +
+  scale_fill_manual(values = c(
+    "Divisiones retenidas (hasta k = 5)" = "#023047",
+    "Divisiones residuales (k >= 6)"     = "#B0C4CE"
+  )) +
+  ylim(0, max(df_gain_plot$Ganancia) * 1.16) +
+  labs(
+    title    = "Diagrama de Ganancia de Inercia Inter-clases del Árbol de Ward",
+    subtitle = "Primeras 15 particiones jerárquicas sobre los 5 ejes retenidos (Inercia 5D = 14.257)",
+    x        = "Transición de Partición (de k a k + 1 grupos)",
+    y        = "Ganancia de Inercia Inter-clases (Δ)",
+    fill     = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    axis.text.x     = element_text(angle = 35, hjust = 1, face = "bold"),
+    legend.position = "top"
+  )
+```
+
+El diagrama de barras confirma visualmente el escalón señalado por la **Tabla 11**: las cuatro barras oscuras ($1 \to 2$ hasta $4 \to 5$) destacan claramente por encima de $0.90$, mientras que la quinta barra ($5 \to 6$) cae por debajo de $0.60$, marcando el inicio de una serie larga de barras grises con ganancias marginales reducidas.
+
+## Justificación Matemática y Conceptual de $k = 5$ Grupos
+
+A partir de la **Tabla 11** y el diagrama de ganancia de inercia, seleccionamos **`k_optimo = 5`** como el número de grupos para cortar el árbol de Ward:
+
+1.  **Mayor salto relativo de inercia en el rango analítico (**$k \in [3, 8]$): Mientras las divisiones $2 \to 3$ ($\Delta = 1.236$), $3 \to 4$ ($\Delta = 1.103$) y $4 \to 5$ ($\Delta = 0.911$) mantienen disminuciones suaves ($10.8\%$ y $17.4\%$), pasar de $5$ a $6$ grupos reduce la ganancia de inercia en un $34.8\%$ ($0.9114 \to 0.5944$, razón $0.652$). Detener el corte justo antes de este salto maximiza la relación entre ganancia de inercia y parsimonia.
+2.  **Comparación con la sugerencia automática de `HCPC`:** La opción automática `HCPC(..., nb.clust = -1)` aplica un cociente normalizado por dimensión ($\text{intra\_norm}_k = k^{2/p} W_k$) que sugiere $k = 6$. Sin embargo, esa sexta división solo subdivide el conglomerado de $1.086$ estudiantes en dos subgrupos menores ($424$ y $662$) aportando apenas $+4.17\%$ de inercia adicional. Con $k = 5$ se conserva un $37.38\%$ de inercia explicada ($B_5 = 5.330$ sobre $I_{\text{5D}} = 14.257$) antes de la consolidación por *k-means*, evitando una fragmentación innecesaria.
+3.  **Utilidad para la política educativa:** Cinco grupos equilibrados (entre $16.1\%$ y $25.6\%$ de la muestra cada uno, todos por encima de $1.000$ estudiantes) resultan mucho más claros y accionables para una entidad educativa que una segmentación con grupos pequeños o excesivamente numerosos.
+
+## Corte del Árbol de Ward y Tamaño Inicial de los Grupos (Antes de Consolidar)
+
+Aplicamos el corte definitivo del árbol en `k_optimo = 5` manteniendo `consol = FALSE` para guardar la partición jerárquica inicial en `res_ward`. A continuación se presentan el dendrograma cortado a la altura $h = 0.753$ y la tabla de tamaños de cada grupo antes de consolidar.
+
+```{r}
+#| label: paso5-dendrograma-cortado
+#| echo: true
+#| fig.width: 10.5
+#| fig.height: 6.4
+
+
+res_ward <- HCPC(
+  res      = res_afdm,
+  nb.clust = k_optimo,
+  consol   = FALSE,
+  graph    = FALSE
+)
+
+altura_corte <- mean(res_ward$call$t$inert.gain[c(k_optimo - 1, k_optimo)])
+
+hc_corte <- res_ward$call$t$tree
+
+
+pdf(NULL)
+plot(hc_corte, labels = FALSE, hang = -1)
+rects_tmp <- rect.hclust(hc_corte, k = k_optimo)
+dev.off()
+
+ids_izq_der <- sapply(rects_tmp, function(r) as.character(res_ward$data.clust[names(r)[1], "clust"]))
+colores_por_grupo <- setNames(paleta_pisa, as.character(1:k_optimo))
+bordes_rect <- unname(colores_por_grupo[ids_izq_der])
+
+op <- par(no.readonly = TRUE)
+par(mar = c(3.2, 4.5, 3.8, 1.5))
+plot(
+  hc_corte,
+  labels = FALSE,
+  hang   = -1,
+  col    = "#4A6070",
+  main   = sprintf("Corte Definitivo del Dendrograma de Ward en k = %d Grupos (Altura h = %.3f)", k_optimo, altura_corte),
+  xlab   = "",
+  sub    = "",
+  ylab   = "Índice de Nivel / Ganancia de Inercia (Ward)"
+)
+abline(h = altura_corte, col = "#FB8500", lty = 2, lwd = 2.2)
+rect.hclust(hc_corte, k = k_optimo, border = bordes_rect)
+legend(
+  "topright",
+  legend = paste0("Grupo ", 1:k_optimo, " (n = ", format(as.vector(table(res_ward$data.clust$clust)), big.mark = "."), ")"),
+  col    = paleta_pisa,
+  lwd    = 2.5,
+  bty    = "n",
+  cex    = 0.92,
+  title  = "Partición Inicial (Ward)"
+)
+mtext(
+  paste0("Orden de ramas de izquierda a derecha en el dendrograma: ", paste0("Grupo ", ids_izq_der, collapse = "  |  ")),
+  side = 1, line = 1.2, cex = 0.88, font = 2, col = "#023047"
+)
+par(op)
+```
+
+El dendrograma cortado muestra la línea horizontal naranja en $h = 0.753$ (punto medio entre el cuarto salto $\Delta = 0.911$ y el quinto $\Delta = 0.594$), atravesando limpiamente las cinco ramas principales. De izquierda a derecha, la macro-rama izquierda queda dividida en el **Grupo 5** ($1.034$) y el **Grupo 4** ($1.067$), mientras que la macro-rama derecha se separa en el **Grupo 1** ($1.086$), el **Grupo 3** ($1.596$) y el **Grupo 2** ($1.646$), respetando la numeración exacta asignada por `HCPC`.
+
+```{r}
+#| label: paso5-tabla-tamanos-ward
+#| echo: true
+
+# Tabla resumen de tamaños (n y %) tras el corte jerárquico inicial (antes de consolidar)
+tabla_tamanos_ward <- res_ward$data.clust %>%
+  count(clust, name = "Estudiantes") %>%
+  mutate(
+    Grupo      = paste("Grupo", clust),
+    Porcentaje = round(100 * Estudiantes / sum(Estudiantes), 2),
+    Acumulado  = round(cumsum(Porcentaje), 2)
+  ) %>%
+  select(Grupo, Estudiantes, Porcentaje, Acumulado)
+
+fila_total <- data.frame(
+  Grupo       = "Total Muestra Activa",
+  Estudiantes = sum(tabla_tamanos_ward$Estudiantes),
+  Porcentaje  = 100.00,
+  Acumulado   = 100.00
+)
+
+tabla_tamanos_final <- bind_rows(tabla_tamanos_ward, fila_total)
+
+kable(
+  tabla_tamanos_final,
+  col.names = c("Conglomerado (Ward Inicial)", "Estudiantes (n)", "Participación (%)", "% Acumulado"),
+  align = c("l", "r", "r", "r"),
+  format.args = list(big.mark = "."),
+  caption = "Tabla 12. Tamaño de los 5 grupos obtenidos tras el corte jerárquico de Ward (antes de consolidación por k-means)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  row_spec(nrow(tabla_tamanos_final), bold = TRUE, background = "#F1F5F9")
+```
+
+La **Tabla 12** confirma el buen balance de la partición jerárquica inicial de los $6.429$ estudiantes: el **Grupo 2** ($1.646$ estudiantes, $25.60\%$) y el **Grupo 3** ($1.596$, $24.83\%$) reúnen juntos la mitad de la muestra, mientras que el **Grupo 1** ($1.086$, $16.89\%$), el **Grupo 4** ($1.067$, $16.60\%$) y el **Grupo 5** ($1.034$, $16.08\%$) conforman tres segmentos de tamaño similar. Estos cinco conglomerados constituyen el punto de partida directo para la consolidación por *k-means* del Paso 6.
+
+------------------------------------------------------------------------
+
+# Exportación de Empalme para la Segunda Parte (Pasos 6 al 9)
+
+Para permitir que la segunda parte del documento (Pasos 6 al 9) se desarrolle de forma reproducible sin tener que repetir el cálculo del AFDM ni del árbol de Ward, guardamos dentro de `Corte_3/` el archivo **`insumos_puntos_6_a_9.rds`** con los cinco objetos requeridos (`base_afdm`, `res_afdm`, `ejes_ret`, `res_ward` y `k_optimo`).
+
+```{r}
+#| label: exportacion-empalme-rds
+#| echo: true
+
+saveRDS(
+  list(
+    base_afdm = base_afdm,
+    res_afdm  = res_afdm,
+    ejes_ret  = ejes_ret,
+    res_ward  = res_ward,
+    k_optimo  = k_optimo
+  ),
+  file = "insumos_puntos_6_a_9.rds"
+)
+
+# Verificación inmediata de integridad del archivo de empalme
+verif_rds <- readRDS("insumos_puntos_6_a_9.rds")
+
+tabla_empalme <- data.frame(
+  Objeto = names(verif_rds),
+  Clase  = sapply(verif_rds, function(x) paste(class(x), collapse = ", ")),
+  Detalle = c(
+    sprintf("%d filas x %d columnas (13 cuanti, 11 cuali activas, 3 sup.)", nrow(verif_rds$base_afdm), ncol(verif_rds$base_afdm)),
+    sprintf("AFDM definitivo sobre %d ejes (%.2f%% inercia total)", verif_rds$res_afdm$call$ncp, verif_rds$res_afdm$eig[verif_rds$ejes_ret, 3]),
+    sprintf("%d ejes factoriales retenidos", verif_rds$ejes_ret),
+    sprintf("Ward sin consolidar en %d grupos (inercia inter = %.4f)", length(levels(verif_rds$res_ward$data.clust$clust)), verif_rds$res_ward$call$bw.before.consol),
+    sprintf("%d grupos óptimos seleccionados en el Paso 5", verif_rds$k_optimo)
+  ),
+  row.names = NULL
+)
+
+kable(
+  tabla_empalme,
+  col.names = c("Objeto en RDS", "Clase en R", "Verificación de Contenido"),
+  align = c("l", "c", "l"),
+  caption = sprintf(
+    "Tabla 13. Verificación del archivo de empalme insumos_puntos_6_a_9.rds (%.2f MB)",
+    file.info("insumos_puntos_6_a_9.rds")$size / (1024^2)
+  )
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1, bold = TRUE, color = "#023047")
+```
+
+La **Tabla 13** verifica que el archivo `insumos_puntos_6_a_9.rds` se escribió y leyó correctamente en `Corte_3/`, conservando exactamente las $6.429$ observaciones y $27$ columnas de `base_afdm`, el objeto `res_afdm` sobre los $5$ ejes retenidos ($29.10\%$ de inercia), la partición inicial `res_ward` cortada en $5$ grupos ($B_5 = 5.3300$) y el valor `k_optimo = 5`. Con estos insumos es posible ejecutar directamente el Paso 6 (`HCPC(..., consol = TRUE)`) en una sesión independiente sin recalcular los pasos anteriores.
+
+------------------------------------------------------------------------
+
+<!--
+===========================================================================
+CÓMO CONTINUAR (PASOS 6 AL 10) SIN REHACER EL AFDM:
+
+No necesitas volver a programar el AFDM ni el árbol de Ward. Al abrir este
+archivo en RStudio, ubícate aquí y ejecuta los chunks anteriores con
+"Run All Chunks Above" (Ctrl + Alt + P). Con eso ya quedan cargados en
+memoria todos los objetos listos para seguir:
+
+  - base_afdm : Base depurada (6.429 estudiantes, 24 activas + 3 suplementarias).
+  - res_afdm  : AFDM definitivo sobre los 5 ejes retenidos (ejes_ret = 5).
+  - res_ward  : Árbol de Ward cortado en k_optimo = 5 grupos (sin consolidar).
+  - k_optimo  : Número de grupos elegido (5).
+
+Línea de arranque para el Paso 6 (consolidación por k-means):
+  res_consol <- HCPC(res_afdm, nb.clust = k_optimo, consol = TRUE, graph = FALSE)
+
+Salidas útiles ya disponibles en res_consol:
+  - Inercia antes/después : res_consol$call$bw.before.consol y bw.after.consol
+  - Tabla de migración    : table(Ward = res_ward$data.clust$clust, Consolidado = res_consol$data.clust$clust)
+  - Caracterización (P.7) : res_consol$desc.var$quanti, res_consol$desc.var$category,
+                            res_consol$desc.ind$para y res_consol$desc.ind$dist
+  - Proyección (P.8)      : fviz_cluster(res_consol, geom = "point", ellipse.type = "norm")
+                            o plot.HCPC(res_consol, choice = "map")
+                            
+Borra esto cuando compiles, aunque esto no se ve en el HTML                            
+===========================================================================
+-->
+
+
+
+# Consolidación de la Partición mediante *K-means*
+
+# Caracterización de los Grupos
+
+# Proyección de los Grupos sobre Planos Factoriales y Reflexiones Finales
+
+# Resumen Práctico y Conclusiones Ejecutivas
+
+# Paso 10 (Opcional) — Análisis de Sensibilidad aumentando el numero de dimensiones a retener
