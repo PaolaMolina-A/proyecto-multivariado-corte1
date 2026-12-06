@@ -1229,7 +1229,6 @@ Aplicamos el corte definitivo del árbol en `k_optimo = 5` manteniendo `consol =
 #| fig.width: 10.5
 #| fig.height: 6.4
 
-
 res_ward <- HCPC(
   res      = res_afdm,
   nb.clust = k_optimo,
@@ -1241,11 +1240,10 @@ altura_corte <- mean(res_ward$call$t$inert.gain[c(k_optimo - 1, k_optimo)])
 
 hc_corte <- res_ward$call$t$tree
 
-
 pdf(NULL)
 plot(hc_corte, labels = FALSE, hang = -1)
 rects_tmp <- rect.hclust(hc_corte, k = k_optimo)
-dev.off()
+invisible(dev.off())
 
 ids_izq_der <- sapply(rects_tmp, function(r) as.character(res_ward$data.clust[names(r)[1], "clust"]))
 colores_por_grupo <- setNames(paleta_pisa, as.character(1:k_optimo))
@@ -1279,6 +1277,7 @@ mtext(
   side = 1, line = 1.2, cex = 0.88, font = 2, col = "#023047"
 )
 par(op)
+
 ```
 
 El dendrograma cortado muestra la línea horizontal naranja en $h = 0.753$ (punto medio entre el cuarto salto $\Delta = 0.911$ y el quinto $\Delta = 0.594$), atravesando limpiamente las cinco ramas principales. De izquierda a derecha, la macro-rama izquierda queda dividida en el **Grupo 5** ($1.034$) y el **Grupo 4** ($1.067$), mientras que la macro-rama derecha se separa en el **Grupo 1** ($1.086$), el **Grupo 3** ($1.596$) y el **Grupo 2** ($1.646$), respetando la numeración exacta asignada por `HCPC`.
@@ -1414,7 +1413,257 @@ Borra esto cuando compiles, aunque esto no se ve en el HTML
 
 # Consolidación de la Partición mediante *K-means*
 
+La clasificación jerárquica de Ward construida en los pasos anteriores tiene una limitación estructural propia de los métodos aglomerativos: una vez que dos estudiantes quedan unidos en una misma rama, el algoritmo nunca vuelve a revisar si, al formarse los cinco grupos definitivos, algún estudiante ubicado en la frontera quedaría más cerca del centro de gravedad de otro conglomerado.
+
+Para corregir ese efecto aplicamos la **consolidación mediante *k-means*** (`HCPC(..., consol = TRUE)`). Este procedimiento toma como punto de partida exacto los **5 centros de gravedad obtenidos al cortar el árbol de Ward** y reasigna iterativamente a los estudiantes hacia el centro más cercano hasta estabilizar la partición, buscando **reducir la dispersión interna** (inercia intra-clase, $W_5$) y **aumentar la separación entre grupos** (inercia inter-clases, $B_5$).
+
+::: panel-tabset
+
+## Efecto Global de la Consolidación sobre la Inercia
+
+```{r}
+#| label: paso6-consolidacion-kmeans
+#| echo: true
+
+# Ejecución de HCPC con consolidación por k-means a partir de los centros de Ward
+res_consol <- HCPC(
+  res      = res_afdm,
+  nb.clust = k_optimo,
+  consol   = TRUE,
+  graph    = FALSE
+)
+
+# Alineación exacta de individuos entre la partición de Ward y la consolidada
+ids_ind      <- rownames(res_afdm$ind$coord)
+clust_ward   <- factor(res_ward$data.clust[ids_ind, "clust"],   levels = as.character(1:k_optimo))
+clust_consol <- factor(res_consol$data.clust[ids_ind, "clust"], levels = as.character(1:k_optimo))
+coords_5d    <- as.matrix(res_afdm$ind$coord[ids_ind, 1:ejes_ret, drop = FALSE])
+
+# Métricas globales de inercia (espacio de 5 ejes retenidos)
+inercia_tot <- res_consol$call$t$within[1]
+bw_antes    <- res_consol$call$bw.before.consol
+bw_despues  <- res_consol$call$bw.after.consol
+wi_antes    <- inercia_tot - bw_antes
+wi_despues  <- inercia_tot - bw_despues
+
+pct_exp_antes   <- 100 * bw_antes / inercia_tot
+pct_exp_despues <- 100 * bw_despues / inercia_tot
+
+# Conteo de estudiantes reasignados
+n_total         <- length(ids_ind)
+n_reubicados    <- sum(clust_ward != clust_consol)
+pct_reubicados  <- 100 * n_reubicados / n_total
+pct_permanencia <- 100 - pct_reubicados
+
+tabla_global_consol <- data.frame(
+  Indicador = c(
+    "Inercia Total en el Espacio 5D (I_5D)",
+    "Inercia Intra-clase (W_5) — dispersión interna",
+    "Inercia Inter-clases (B_5) — separación entre grupos",
+    "Porcentaje de Inercia Explicada (B_5 / I_5D)",
+    "Estudiantes que mantienen su grupo original",
+    "Estudiantes reubicados por k-means"
+  ),
+  Ward_Inicial = c(
+    sprintf("%.4f", inercia_tot),
+    sprintf("%.4f", wi_antes),
+    sprintf("%.4f", bw_antes),
+    sprintf("%.2f%%", pct_exp_antes),
+    "—",
+    "—"
+  ),
+  Consolidado_Kmeans = c(
+    sprintf("%.4f", inercia_tot),
+    sprintf("%.4f", wi_despues),
+    sprintf("%.4f", bw_despues),
+    sprintf("%.2f%%", pct_exp_despues),
+    sprintf("%s (%.2f%%)", format(n_total - n_reubicados, big.mark = "."), pct_permanencia),
+    sprintf("%s (%.2f%%)", format(n_reubicados, big.mark = "."), pct_reubicados)
+  ),
+  Cambio = c(
+    "0.0000",
+    sprintf("%+.4f (%.2f%%)", wi_despues - wi_antes, 100 * (wi_despues - wi_antes) / wi_antes),
+    sprintf("%+.4f (+%.2f%%)", bw_despues - bw_antes, 100 * (bw_despues - bw_antes) / bw_antes),
+    sprintf("%+.2f p.p.", pct_exp_despues - pct_exp_antes),
+    "—",
+    "—"
+  ),
+  row.names = NULL
+)
+
+kable(
+  tabla_global_consol,
+  col.names = c("Indicador de Calidad de la Partición", "Ward Inicial (Sin Consolidar)", "Consolidado (K-means)", "Variación"),
+  align = c("l", "r", "r", "r"),
+  caption = "Tabla 14. Comparación global de inercia y estabilidad de la partición antes y después de la consolidación por k-means (k = 5)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  row_spec(c(2, 3, 4), bold = TRUE, color = "#023047")
+```
+
+## Comparación por Grupo y Matriz de Migración de Estudiantes
+
+```{r}
+#| label: paso6-resumen-por-grupo
+#| echo: true
+
+# Función para calcular la inercia intra-clase de cada grupo (ponderación 1/n de FactoMineR)
+calc_inercia_intra <- function(mat, grupo) {
+  n <- nrow(mat)
+  sapply(levels(grupo), function(g) {
+    sub <- mat[grupo == g, , drop = FALSE]
+    centro <- colMeans(sub)
+    sum(rowSums(sweep(sub, 2, centro, "-")^2)) / n
+  })
+}
+
+n_antes    <- as.vector(table(clust_ward))
+n_despues  <- as.vector(table(clust_consol))
+wi_g_antes <- calc_inercia_intra(coords_5d, clust_ward)
+wi_g_desp  <- calc_inercia_intra(coords_5d, clust_consol)
+
+tabla_grupos_consol <- data.frame(
+  Grupo         = paste("Grupo", 1:k_optimo),
+  N_Antes       = n_antes,
+  N_Despues     = n_despues,
+  Pct_Despues   = round(100 * n_despues / n_total, 2),
+  Dif_N         = n_despues - n_antes,
+  Inercia_Antes = round(wi_g_antes, 4),
+  Inercia_Desp  = round(wi_g_desp, 4),
+  Dif_Inercia   = round(wi_g_desp - wi_g_antes, 4),
+  row.names     = NULL
+)
+
+fila_tot_g <- data.frame(
+  Grupo         = "Total Muestra Activa",
+  N_Antes       = sum(n_antes),
+  N_Despues     = sum(n_despues),
+  Pct_Despues   = 100.00,
+  Dif_N         = 0,
+  Inercia_Antes = round(sum(wi_g_antes), 4),
+  Inercia_Desp  = round(sum(wi_g_desp), 4),
+  Dif_Inercia   = round(sum(wi_g_desp) - sum(wi_g_antes), 4)
+)
+
+tabla_grupos_final <- bind_rows(tabla_grupos_consol, fila_tot_g)
+
+kable(
+  tabla_grupos_final,
+  col.names = c(
+    "Conglomerado", "n (Ward)", "n (Consolidado)", "% Final",
+    "Cambio n", "Inercia Intra (Ward)", "Inercia Intra (K-means)", "Cambio Inercia"
+  ),
+  align = c("l", "r", "r", "r", "r", "r", "r", "r"),
+  caption = "Tabla 15. Tamaño e inercia intra-clase por grupo antes y después de la consolidación por k-means"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  row_spec(nrow(tabla_grupos_final), bold = TRUE, background = "#F1F5F9")
+```
+
+```{r}
+#| label: paso6-matriz-migracion
+#| echo: true
+
+mat_mig <- table(Ward = clust_ward, Consolidado = clust_consol)
+df_mig  <- as.data.frame.matrix(mat_mig)
+colnames(df_mig) <- paste0("Cons. G", colnames(df_mig))
+
+df_mig <- df_mig %>%
+  mutate(
+    `Ward Inicial`    = paste0("Ward G", rownames(mat_mig)),
+    `Total Ward`      = as.integer(rowSums(mat_mig)),
+    `Permanencia (%)` = round(100 * diag(mat_mig) / rowSums(mat_mig), 1)
+  ) %>%
+  select(`Ward Inicial`, everything())
+
+fila_tot_mig <- c(
+  list(`Ward Inicial` = "Total Consolidado"),
+  as.list(as.integer(colSums(mat_mig))),
+  list(`Total Ward` = as.integer(sum(mat_mig)), `Permanencia (%)` = round(pct_permanencia, 1))
+)
+names(fila_tot_mig)[2:(k_optimo + 1)] <- paste0("Cons. G", 1:k_optimo)
+
+df_mig_final <- bind_rows(df_mig, as.data.frame(fila_tot_mig, check.names = FALSE))
+
+kable(
+  df_mig_final,
+  align = c("l", rep("r", k_optimo + 2)),
+  caption = "Tabla 16. Matriz de migración de estudiantes: partición jerárquica de Ward (filas) vs. partición consolidada por k-means (columnas)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1, bold = TRUE, color = "#023047") %>%
+  column_spec(ncol(df_mig_final), bold = TRUE, color = "#2A9D8F") %>%
+  row_spec(nrow(df_mig_final), bold = TRUE, background = "#F1F5F9")
+```
+
+:::
+
+Los resultados de las **Tablas 14, 15 y 16** confirman que la consolidación mediante *k-means* mejoró de forma clara la calidad de la segmentación sin alterar la estructura original encontrada por el árbol de Ward:
+
+* **Mejora global de la partición (Tabla 14):** Al reubicar a los estudiantes que estaban en las fronteras entre grupos, la dispersión dentro de los grupos (inercia intra-clase, $W_5$) se redujo en **$10.50\%$** (pasó de $8.927$ a $7.990$), mientras que la separación entre grupos (inercia inter-clases, $B_5$) creció en **$17.59\%$** (de $5.330$ a $6.268$). Gracias a este ajuste, el porcentaje de información que logran explicar los cinco grupos subió del **$37.38\%$ al $43.96\%$** ($+6.58$ puntos porcentuales), lo que demuestra que el paso de consolidación aportó una ganancia real.
+* **Grupos más compactos y equilibrados (Tabla 15):** Cuatro de los cinco grupos redujeron su dispersión interna después del *k-means*, destacando especialmente el **Grupo 2** (bajó de $1.855$ a $1.491$), el **Grupo 5** (de $1.740$ a $1.458$) y el **Grupo 3** (de $1.662$ a $1.383$). El único que aumentó levemente su inercia interna fue el **Grupo 4** ($+0.100$), algo completamente esperado porque fue el que más creció en tamaño al recibir $169$ estudiantes netos adicionales. Aun tras los ajustes, los cinco grupos siguen teniendo tamaños muy manejables para diseñar políticas educativas, oscilando entre el **$14.01\%$** (Grupo 5, con $901$ jóvenes) y el **$25.76\%$** (Grupo 2, con $1.656$ jóvenes).
+
+* **Estabilidad y movimientos de frontera (Tabla 16):** En conjunto, el **$75.7\%$ de los estudiantes ($4.867$ de $6.429$)** permaneció en el mismo grupo asignado inicialmente por Ward, mientras que el **$24.3\%$ ($1.562$)** se trasladó a un centro más cercano. Los grupos más estables fueron el **Grupo 2 ($81.7\%$)**, el **Grupo 4 ($78.4\%$)**, el **Grupo 5 ($77.4\%$)** y el **Grupo 1 ($77.3\%$)**. La mayor parte de los intercambios ocurrió en el **Grupo 3 ($66.0\%$ de permanencia)**, que actuó como una zona intermedia intercambiando estudiantes principalmente con sus vecinos (cedió $247$ al Grupo 2 y $153$ al Grupo 1, y recibió $180$ del Grupo 2 y $135$ del Grupo 4). Por el contrario, el cruce entre los grupos más distantes fue casi nulo (solo $1$ estudiante pasó del Grupo 5 al Grupo 2, y $2$ en sentido contrario), lo que confirma que los perfiles extremos están muy bien diferenciados.
+
+```{r}
+#| label: paso6-grafico-comparacion-inercia
+#| echo: true
+#| fig.width: 9.5
+#| fig.height: 5.2
+
+df_plot_consol <- tabla_grupos_consol %>%
+  select(Grupo, `Ward Inicial` = Inercia_Antes, `Consolidado (K-means)` = Inercia_Desp) %>%
+  pivot_longer(cols = -Grupo, names_to = "Etapa", values_to = "Inercia_Intra") %>%
+  mutate(Etapa = factor(Etapa, levels = c("Ward Inicial", "Consolidado (K-means)")))
+
+ggplot(df_plot_consol, aes(x = Grupo, y = Inercia_Intra, fill = Etapa)) +
+  geom_col(position = position_dodge(width = 0.75), width = 0.68, color = "white") +
+  geom_text(
+    aes(label = sprintf("%.3f", Inercia_Intra)),
+    position = position_dodge(width = 0.75),
+    vjust = -0.45, size = 3.2, fontface = "bold", color = "#023047"
+  ) +
+  scale_fill_manual(values = c(
+    "Ward Inicial"          = "#8ECAE6",
+    "Consolidado (K-means)" = "#023047"
+  )) +
+  ylim(0, max(df_plot_consol$Inercia_Intra) * 1.18) +
+  labs(
+    title    = "Inercia Intra-clase por Conglomerado: Antes y Después de la Consolidación",
+    subtitle = sprintf(
+      "La inercia explicada (B5 / I5D) aumenta de %.2f%% a %.2f%% tras reubicar %.1f%% de los estudiantes",
+      pct_exp_antes, pct_exp_despues, pct_reubicados
+    ),
+    x    = "Conglomerado",
+    y    = "Inercia Intra-clase (Wk)",
+    fill = "Etapa de Agrupamiento"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    legend.position = "top"
+  )
+```
+El gráfico de barras resume de forma visual el beneficio de la consolidación: en cuatro de los cinco conglomerados la barra azul oscura (después de *k-means*) queda claramente por debajo de la barra celeste (Ward inicial), lo que significa que los estudiantes dentro de cada grupo quedaron más parecidos entre sí. Las mayores mejoras en compactación se observan en el **Grupo 2** (que bajó de $1.855$ a $1.491$), el **Grupo 5** (de $1.740$ a $1.458$) y el **Grupo 3** (de $1.662$ a $1.383$, convirtiéndose en el grupo más homogéneo de toda la partición), mientras que el **Grupo 1** también redujo su dispersión (de $1.883$ a $1.769$). El único aumento moderado ocurre en el **Grupo 4** (de $1.787$ a $1.888$) debido a que absorbió un mayor número neto de estudiantes provenientes de las zonas de frontera. En balance global, este ajuste eleva la inercia explicada del **$37.38\%$ al $43.96\%$**, confirmando que la partición consolidada es más nítida y adecuada para pasar a la caracterización de los cinco perfiles.
+
+------------------------------------------------------------------------
+
 # Caracterización de los Grupos
+
+
 
 # Proyección de los Grupos sobre Planos Factoriales y Reflexiones Finales
 
