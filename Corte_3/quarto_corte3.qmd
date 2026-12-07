@@ -1610,12 +1610,15 @@ kable(
 
 :::
 
-Los resultados de las **Tablas 14, 15 y 16** confirman que la consolidación mediante *k-means* mejoró de forma clara la calidad de la segmentación sin alterar la estructura original encontrada por el árbol de Ward:
+Los resultados de las **Tablas 14, 15 y 16** confirman que la consolidación mediante *k-means* produjo una mejora sustancial en la calidad de la segmentación, afinando las fronteras entre grupos sin perder la estructura descubierta por el árbol de Ward:
 
-* **Mejora global de la partición (Tabla 14):** Al reubicar a los estudiantes que estaban en las fronteras entre grupos, la dispersión dentro de los grupos (inercia intra-clase, $W_5$) se redujo en **$10.50\%$** (pasó de $8.927$ a $7.990$), mientras que la separación entre grupos (inercia inter-clases, $B_5$) creció en **$17.59\%$** (de $5.330$ a $6.268$). Gracias a este ajuste, el porcentaje de información que logran explicar los cinco grupos subió del **$37.38\%$ al $43.96\%$** ($+6.58$ puntos porcentuales), lo que demuestra que el paso de consolidación aportó una ganancia real.
-* **Grupos más compactos y equilibrados (Tabla 15):** Cuatro de los cinco grupos redujeron su dispersión interna después del *k-means*, destacando especialmente el **Grupo 2** (bajó de $1.855$ a $1.491$), el **Grupo 5** (de $1.740$ a $1.458$) y el **Grupo 3** (de $1.662$ a $1.383$). El único que aumentó levemente su inercia interna fue el **Grupo 4** ($+0.100$), algo completamente esperado porque fue el que más creció en tamaño al recibir $169$ estudiantes netos adicionales. Aun tras los ajustes, los cinco grupos siguen teniendo tamaños muy manejables para diseñar políticas educativas, oscilando entre el **$14.01\%$** (Grupo 5, con $901$ jóvenes) y el **$25.76\%$** (Grupo 2, con $1.656$ jóvenes).
+* **Mejora global de la partición (Tabla 14):** Al reasignar a los estudiantes situados en las fronteras hacia su centro de gravedad más cercano sobre los $5$ ejes retenidos (inercia total $= 14.26$), la dispersión interna de los grupos (inercia intra-clase, $W_5$) se redujo en **$13.15\%$** (pasó de $8.93$ a $7.75$), mientras que la separación entre grupos (inercia inter-clases, $B_5$) creció en **$22.02\%$** (de $5.33$ a $6.50$). Como resultado, el porcentaje de inercia explicada por los cinco grupos aumentó del **$37.38\%$ al $45.62\%$** ($+8.23$ puntos porcentuales), confirmando que la consolidación aportó una ganancia estadística muy clara.
 
-* **Estabilidad y movimientos de frontera (Tabla 16):** En conjunto, el **$75.7\%$ de los estudiantes ($4.867$ de $6.429$)** permaneció en el mismo grupo asignado inicialmente por Ward, mientras que el **$24.3\%$ ($1.562$)** se trasladó a un centro más cercano. Los grupos más estables fueron el **Grupo 2 ($81.7\%$)**, el **Grupo 4 ($78.4\%$)**, el **Grupo 5 ($77.4\%$)** y el **Grupo 1 ($77.3\%$)**. La mayor parte de los intercambios ocurrió en el **Grupo 3 ($66.0\%$ de permanencia)**, que actuó como una zona intermedia intercambiando estudiantes principalmente con sus vecinos (cedió $247$ al Grupo 2 y $153$ al Grupo 1, y recibió $180$ del Grupo 2 y $135$ del Grupo 4). Por el contrario, el cruce entre los grupos más distantes fue casi nulo (solo $1$ estudiante pasó del Grupo 5 al Grupo 2, y $2$ en sentido contrario), lo que confirma que los perfiles extremos están muy bien diferenciados.
+
+* **Compactación y reequilibrio de los conglomerados (Tabla 15):** Cuatro de los cinco grupos disminuyeron de forma marcada su dispersión interna tras el *k-means*: el **Grupo 2** bajó de $2.285$ a $1.70$ ($-0.590$), el **Grupo 4** de $1.783$ a $1.26$ ($-0.521$), el **Grupo 3** de $1.832$ a $1.37$ ($-0.465$) y el **Grupo 1** de $2.187$ a $1.73$ ($-0.454$). El único conglomerado cuya inercia interna aumentó fue el **Grupo 5** (de $0.841$ a $1.70$, $+0.856$), un comportamiento completamente esperado dado que partía de un núcleo inicial muy compacto y creció en $+771$ estudiantes netos (de $1.034$ a $1.805$). Al concluir el ajuste, los cinco grupos conservan tamaños plenamente operativos para el diseño de políticas educativas —desde el **$11.2\%$** en el Grupo 4 ($719$ estudiantes) hasta el **$28.1\%$** en el Grupo 5 ($1.805$ estudiantes)— y exhiben dispersiones internas muy homogéneas entre sí.
+
+* **Estabilidad y movimientos de frontera (Tabla 16):** En total, el **$67.77\%$ de los estudiantes ($4.357$ de $6.429$)** permaneció en el mismo conglomerado asignado por Ward, mientras que el **$32.23\%$ ($2.072$)** se reubicó hacia un centroide más próximo. El **Grupo 5** destacó como el núcleo más estable (**$91.6\%$** de permanencia, reteniendo $947$ de sus $1.034$ integrantes originales), seguido por el **Grupo 1 ($69.0\%$)**, el **Grupo 3 ($68.7\%$)** y el **Grupo 2 ($61.2\%$)**. El mayor ajuste ocurrió en el **Grupo 4 ($52.2\%$)**, que transfirió $389$ estudiantes fronterizos al Grupo 5 (sumados a $369$ provenientes del Grupo 2), lo cual depuró ambos perfiles. Por el contrario, los traslados entre polos opuestos fueron nulos o casi inexistentes (**$0$** estudiantes pasaron del Grupo 5 al 1 y **$0$** del Grupo 1 al 4; solo $1$ pasó del 5 al 2 y $6$ del 1 al 5), validando que los perfiles extremos están nítidamente separados.
+
 
 ```{r}
 #| label: paso6-grafico-comparacion-inercia
@@ -1657,11 +1660,573 @@ ggplot(df_plot_consol, aes(x = Grupo, y = Inercia_Intra, fill = Etapa)) +
     legend.position = "top"
   )
 ```
-El gráfico de barras resume de forma visual el beneficio de la consolidación: en cuatro de los cinco conglomerados la barra azul oscura (después de *k-means*) queda claramente por debajo de la barra celeste (Ward inicial), lo que significa que los estudiantes dentro de cada grupo quedaron más parecidos entre sí. Las mayores mejoras en compactación se observan en el **Grupo 2** (que bajó de $1.855$ a $1.491$), el **Grupo 5** (de $1.740$ a $1.458$) y el **Grupo 3** (de $1.662$ a $1.383$, convirtiéndose en el grupo más homogéneo de toda la partición), mientras que el **Grupo 1** también redujo su dispersión (de $1.883$ a $1.769$). El único aumento moderado ocurre en el **Grupo 4** (de $1.787$ a $1.888$) debido a que absorbió un mayor número neto de estudiantes provenientes de las zonas de frontera. En balance global, este ajuste eleva la inercia explicada del **$37.38\%$ al $43.96\%$**, confirmando que la partición consolidada es más nítida y adecuada para pasar a la caracterización de los cinco perfiles.
+
+El gráfico comparativo de inercia intra-clase visualiza con claridad el efecto equilibrador de la consolidación por *k-means*. Antes de consolidar (barras de Ward), existía una fuerte asimetría entre cuatro conglomerados relativamente dispersos (Grupos 1 a 4, con inercias entre $1.78$ y $2.29$) y un Grupo 5 sumamente reducido en dispersión ($0.84$). Tras la reasignación, las barras de los **Grupos 1, 2, 3 y 4** descienden de manera consistente mientras el **Grupo 5** absorbe a los perfiles afines de sus fronteras hasta situarse en $1.70$. El resultado final son cinco grupos con niveles de cohesión interna muy balanceados (todos entre **$1.26$ y $1.73$**) que en conjunto reducen la inercia intra-clase total en $1.17$ unidades ($-13.15\%$), dejando una partición sólida y lista para su caracterización en el Paso 7.
+
 
 ------------------------------------------------------------------------
 
 # Caracterización de los Grupos
+
+
+
+Una vez consolidada la partición en $k = 5$ conglomerados, el objetivo de este paso es identificar qué rasgos distinguen a cada grupo frente al conjunto total de $6.429$ estudiantes. Para ello empleamos el **valor test (*v-test*)** calculado por `FactoMineR::HCPC`, siguiendo la recomendación metodológica de evaluar por separado las **variables cuantitativas** y las **variables cualitativas** (tanto activas como suplementarias):
+
+* **Cómo leer el *v-test*:** Mide qué tan lejos está el promedio (o la proporción) de un grupo respecto al promedio global de toda la muestra. A un nivel de significancia del $5\%$, todo valor con $|v\text{-test}| > 1.96$ indica una diferencia estadísticamente significativa: un signo **positivo ($+$)** señala características sobresalientes en ese grupo, mientras que un signo **negativo ($-$)** señala atributos marcadamente por debajo del promedio general.
+
+## Caracterización mediante Variables Cuantitativas
+
+El siguiente mapa de calor resume en una sola vista el *v-test* de las $13$ variables cuantitativas activas en los $5$ grupos, ordenadas en dos bloques temáticos: **desempeño académico y capital socioeconómico** (arriba) y **práctica, confianza y socialización financiera** (abajo).
+
+```{r}
+#| label: paso7-mapa-calor-cuantitativas
+#| echo: true
+#| fig.width: 10
+#| fig.height: 6.4
+
+# Orden temático de las 13 variables cuantitativas activas
+vars_orden_cuanti <- c(
+  "PV1FLIT", "PV1MATH", "PV1READ",
+  "ESCS", "HOMEPOS", "HISEI", "PAREDINT",
+  "ACCESSFP", "FLCONFIN", "FCFMLRTY", "FLFAMILY", "FLSCHOOL", "FRINFLFM"
+)
+
+etiq_cortas_cuanti <- c(
+  "PV1FLIT"  = "PV1FLIT — Alfabetización Financiera",
+  "PV1MATH"  = "PV1MATH — Puntaje Matemática",
+  "PV1READ"  = "PV1READ — Puntaje Lectura",
+  "ESCS"     = "ESCS — Estatus Socioeconómico",
+  "HOMEPOS"  = "HOMEPOS — Posesiones en el Hogar",
+  "HISEI"    = "HISEI — Estatus Ocupacional Padres",
+  "PAREDINT" = "PAREDINT — Años Escolares Padres",
+  "ACCESSFP" = "ACCESSFP — Acceso Prod. Financieros",
+  "FLCONFIN" = "FLCONFIN — Confianza Financiera",
+  "FCFMLRTY" = "FCFMLRTY — Familiaridad Conceptos",
+  "FLFAMILY" = "FLFAMILY — Diálogo Familiar Finanzas",
+  "FLSCHOOL" = "FLSCHOOL — Ed. Financiera Colegio",
+  "FRINFLFM" = "FRINFLFM — Influencia de Amigos"
+)
+
+# Cálculo completo de v-test para las 13 cuantitativas (sin omitir celdas no significativas)
+df_q_clust <- res_consol$data.clust[, c(vars_orden_cuanti, "clust")]
+desc_q_all <- catdes(df_q_clust, num.var = ncol(df_q_clust), proba = 1)$quanti
+
+df_heat_cuanti <- do.call(rbind, lapply(1:k_optimo, function(g) {
+  mat <- desc_q_all[[as.character(g)]]
+  data.frame(
+    Grupo        = paste("Grupo", g),
+    Codigo       = rownames(mat),
+    v_test       = as.numeric(mat[, "v.test"]),
+    Media_Grupo  = as.numeric(mat[, "Mean in category"]),
+    Media_Global = as.numeric(mat[, "Overall mean"]),
+    stringsAsFactors = FALSE
+  )
+})) %>%
+  mutate(
+    Etiqueta   = factor(etiq_cortas_cuanti[Codigo], levels = rev(unname(etiq_cortas_cuanti[vars_orden_cuanti]))),
+    Grupo      = factor(Grupo, levels = paste("Grupo", 1:k_optimo)),
+    v_color    = pmax(pmin(v_test, 35), -35),
+    txt_col    = ifelse(abs(v_test) >= 18, "white", "#023047"),
+    etiqueta_v = sprintf("%+.1f", v_test)
+  )
+
+ggplot(df_heat_cuanti, aes(x = Grupo, y = Etiqueta, fill = v_color)) +
+  geom_tile(color = "white", linewidth = 0.8) +
+  geom_text(aes(label = etiqueta_v, color = txt_col), fontface = "bold", size = 3.5) +
+  geom_hline(yintercept = 6.5, color = "#023047", linetype = "dashed", linewidth = 0.8) +
+  scale_fill_gradient2(
+    low      = "#E76F51",
+    mid      = "#F8FAFC",
+    high     = "#023047",
+    midpoint = 0,
+    limits   = c(-35, 35),
+    name     = "Valor Test\n(v-test)"
+  ) +
+  scale_color_identity() +
+  labs(
+    title    = "Perfil Cuantitativo de los 5 Grupos según Valor Test (v-test)",
+    subtitle = "Azul oscuro = muy por encima del promedio global | Coral = muy por debajo | Línea punteada separa bloque socioeducativo y práctica financiera",
+    x        = "Conglomerado Consolidado (K-means)",
+    y        = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title    = element_text(face = "bold", size = 13, color = "#023047"),
+    plot.subtitle = element_text(size = 9.2, color = "#4A6070"),
+    axis.text.x   = element_text(face = "bold", size = 10.5, color = "#023047"),
+    axis.text.y   = element_text(size = 9.3, color = "black"),
+    panel.grid    = element_blank()
+  )
+```
+
+Para respaldar el mapa de calor con las cifras exactas, las pestañas siguientes presentan primero la tabla comparativa de promedios reales en cada grupo (**Tabla 17**) y luego el detalle de valores test significativos ($p < 0.05$) grupo por grupo (**Tablas 18A a 18E**).
+
+::: {.panel-tabset}
+
+### Comparativo de Promedios (Tabla 17)
+
+```{r}
+#| label: paso7-tabla-medias-cuanti
+#| echo: true
+
+tabla_medias_cuanti <- df_heat_cuanti %>%
+  select(Codigo, Grupo, Media_Grupo, Media_Global) %>%
+  mutate(
+    Media_Grupo  = round(Media_Grupo, 2),
+    Media_Global = round(Media_Global, 2)
+  ) %>%
+  pivot_wider(names_from = Grupo, values_from = Media_Grupo) %>%
+  mutate(
+    Variable = titulos_cuanti[Codigo],
+    Codigo   = factor(Codigo, levels = vars_orden_cuanti)
+  ) %>%
+  arrange(Codigo) %>%
+  select(Codigo, Variable, Media_Global, all_of(paste("Grupo", 1:k_optimo)))
+
+kable(
+  tabla_medias_cuanti,
+  col.names = c("Código", "Variable Cuantitativa", "Media Global", paste("Grupo", 1:k_optimo)),
+  align = c("l", "l", "r", rep("r", k_optimo)),
+  caption = "Tabla 17. Comparación de medias reales por grupo frente a la media global en las 13 variables cuantitativas activas"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(3, bold = TRUE, background = "#F1F5F9", color = "#023047") %>%
+  scroll_box(width = "100%")
+
+# Función auxiliar para mostrar el detalle de v-test por grupo (Tablas 18A a 18E)
+mostrar_vtest_cuanti <- function(g) {
+  mat <- res_consol$desc.var$quanti[[as.character(g)]]
+  df_g <- data.frame(
+    Codigo       = rownames(mat),
+    Variable     = titulos_cuanti[rownames(mat)],
+    v_test       = round(as.numeric(mat[, "v.test"]), 2),
+    Media_Grupo  = round(as.numeric(mat[, "Mean in category"]), 2),
+    Media_Global = round(as.numeric(mat[, "Overall mean"]), 2),
+    DE_Grupo     = round(as.numeric(mat[, "sd in category"]), 2),
+    p_valor      = ifelse(
+      as.numeric(mat[, "p.value"]) < 0.0001,
+      "< 0.0001",
+      sprintf("%.4f", as.numeric(mat[, "p.value"]))
+    ),
+    row.names = NULL
+  )
+  kable(
+    df_g,
+    col.names = c("Código", "Variable Cuantitativa", "v-test", "Media Grupo", "Media Global", "DE Grupo", "p-valor"),
+    align = c("l", "l", "r", "r", "r", "r", "r"),
+    caption = sprintf("Tabla 18%s. Valores test significativos (p < 0.05) de variables cuantitativas — Grupo %d", LETTERS[g], g)
+  ) %>%
+    kable_styling(
+      full_width = FALSE,
+      position = "center",
+      bootstrap_options = c("striped", "hover", "condensed")
+    ) %>%
+    column_spec(3, bold = TRUE, color = "#023047") %>%
+    scroll_box(width = "100%")
+}
+```
+
+### Grupo 1 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuanti-g1
+#| echo: true
+mostrar_vtest_cuanti(1)
+```
+
+### Grupo 2 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuanti-g2
+#| echo: true
+mostrar_vtest_cuanti(2)
+```
+
+### Grupo 3 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuanti-g3
+#| echo: true
+mostrar_vtest_cuanti(3)
+```
+
+### Grupo 4 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuanti-g4
+#| echo: true
+mostrar_vtest_cuanti(4)
+```
+
+### Grupo 5 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuanti-g5
+#| echo: true
+mostrar_vtest_cuanti(5)
+```
+
+:::
+
+
+El mapa de calor y las **Tablas 17 y 18A–18E** confirman que los cinco conglomerados no siguen una simple escala lineal de menor a mayor, sino que reproducen la estructura ortogonal del AFDM entre el **bloque socioeducativo y académico** (parte superior) y el **bloque de práctica, confianza y socialización financiera** (parte inferior):
+
+* **Grupo 1 ($n = 977$, $15.2\%$) — Vulnerabilidad integral en todas las dimensiones:** Es el único grupo significativamente por debajo del promedio global en las **13 variables cuantitativas** (todas en tono coral). Concentra el entorno socioeconómico más desfavorable de toda la muestra (`ESCS` $= -1.08$, $v\text{-test} = -39.9$; `HOMEPOS` $= -1.00$, $-33.7$; escolaridad parental de $12.18$ años, $-30.6$; `HISEI` $= 37.02$, $-28.0$) junto con puntajes muy bajos en matemática (`PV1MATH` $= 400.36$, $-26.3$), alfabetización financiera (`PV1FLIT` $= 423.55$, $-24.7$, unos $74$ puntos bajo la media global de $497.59$) y lectura (`PV1READ` $= 409.98$, $-22.8$). En el bloque inferior también registra los mínimos absolutos de toda la partición en acceso a productos (`ACCESSFP` $= -0.91$, $-25.5$), confianza financiera (`FLCONFIN` $= -0.87$, $-23.5$), familiaridad conceptual (`FCFMLRTY` $= 3.92$ frente a la media global de $7.02$, $-20.8$), diálogo familiar (`FLFAMILY` $= -0.66$, $-19.6$), educación escolar (`FLSCHOOL` $= -0.45$, $-15.4$) e influencia de pares (`FRINFLFM` $= -0.32$, $-12.3$).
+
+* **Grupo 2 ($n = 1.520$, $23.6\%$) — Rezago académico y socioeconómico con alta socialización financiera:** Presenta una clara división entre ambos bloques. En la parte superior concentra los puntajes promedio más bajos de la partición en lectura (`PV1READ` $= 399.43$, $-34.5$) y alfabetización financiera (`PV1FLIT` $= 420.24$, $-33.9$, más de $77$ puntos bajo la media global), así como un fuerte rezago en matemática (`PV1MATH` $= 403.75$, $-32.9$) y estatus socioeconómico desfavorable (`ESCS` $= -0.30$, $-16.3$; `HOMEPOS` $= -0.36$; `HISEI` $= 48.46$). Sin embargo, en la parte inferior sobresale en tono azul en **5 de las 6 variables prácticas**: lidera la influencia de amigos (`FRINFLFM` $= +0.51$, $+19.2$, el valor más alto de los cinco grupos), exhibe alto acceso a productos (`ACCESSFP` $= +0.44$, $+18.6$), educación financiera en el colegio (`FLSCHOOL` $= +0.37$, $+12.6$), diálogo familiar (`FLFAMILY` $= +0.37$, $+11.8$) y confianza levemente superior a la media global (`FLCONFIN` $= -0.07$ frente a $-0.14$, $+3.0$). Su única debilidad en el bloque inferior es la baja familiaridad con conceptos (`FCFMLRTY` $= 5.67$, $-11.9$), confirmando que la exposición social al dinero no compensa por sí sola las brechas en competencias básicas.
+
+* **Grupo 3 ($n = 1.408$, $21.9\%$) — Buen desempeño académico con desconexión práctica financiera:** Constituye el contraste directo del Grupo 2. En la parte superior supera significativamente la media global en las **7 variables socioeducativas y cognitivas**, alcanzando rendimientos altos en alfabetización financiera (`PV1FLIT` $= 543.11$, $+19.0$), lectura (`PV1READ` $= 532.08$, $+22.5$) y matemática (`PV1MATH` $= 519.86$, $+20.7$), respaldados por un entorno familiar favorable (`HISEI` $= 64.23$, $+16.5$; `ESCS` $= +0.39$, $+14.8$; padres con $15.08$ años de escolaridad). En contraste, en el bloque inferior cae por debajo del promedio en **5 de las 6 variables prácticas**: baja confianza financiera (`FLCONFIN` $= -0.54$, $-15.9$), bajo acceso a productos (`ACCESSFP` $= -0.47$, $-15.7$) y escasa socialización con pares (`-8.9`), familia (`-7.8`) y colegio (`-7.2`). La única excepción positiva abajo es una familiaridad conceptual moderadamente superior al promedio (`FCFMLRTY` $= 7.39$, $+3.0$), lo que indica conocimiento teórico sin práctica real.
+
+
+* **Grupo 4 ($n = 719$, $11.2\%$) — Hiperactividad práctica y "efecto sobreconfianza" con rendimiento medio-bajo:** Es el conglomerado más pequeño y el que mejor ilustra la brecha entre percepción y desempeño real. En la parte superior muestra un perfil moderado-bajo: sus puntajes se ubican significativamente por debajo del promedio global en lectura (`PV1READ` $= 452.73$, $-7.1$), matemática (`PV1MATH` $= 453.28$, $-6.1$) y alfabetización financiera (`PV1FLIT` $= 482.23$, $-4.3$), mientras su capital socioeconómico se mantiene cerca del promedio (`ESCS` $= +0.10$ y `PAREDINT` $= 14.45$, sin diferencia significativa; `HOMEPOS` $= +0.13$, $+4.1$; `HISEI` $= 53.68$, $-2.3$). En cambio, en la parte inferior **lidera con enorme margen toda la muestra en 5 de las 6 variables prácticas**: registra los valores máximos en confianza financiera (`FLCONFIN` $= +1.00$, $+31.2$), diálogo familiar (`FLFAMILY` $= +1.13$, $+25.2$), acceso a productos (`ACCESSFP` $= +0.88$, $+22.7$), educación financiera escolar (`FLSCHOOL` $= +0.79$, $+18.8$) y **familiaridad autodeclarada con conceptos (`FCFMLRTY` $= 10.12$, $+17.4$)**, además de influencia positiva de amigos (`+4.9`). El hecho de que declaren mayor confianza y familiaridad que el Grupo 5, pero obtengan $91$ puntos menos en la prueba financiera, evidencia un marcado **efecto de sobreconfianza**.
+
+
+* **Grupo 5 ($n = 1.805$, $28.1\%$) — Élite académica y socioeconómica de manejo autónomo:** Es el grupo más grande y domina ampliamente las **7 variables superiores**, encabezando los puntajes en alfabetización financiera (`PV1FLIT` $= 573.41$, $+37.4$, casi $76$ puntos por encima del promedio global), matemática (`PV1MATH` $= 544.48$, $+37.4$) y lectura (`PV1READ` $= 549.60$, $+35.2$), junto con el mayor capital familiar (`HOMEPOS` $= +0.66$, $+34.3$; `ESCS` $= +0.68$, $+32.7$; `HISEI` $= 65.41$, $+22.1$; `PAREDINT` $= 15.26$ años). En el bloque inferior presenta un patrón dividido muy característico: supera el promedio en **familiaridad conceptual** (`FCFMLRTY` $= 8.33$, $+12.9$) y **confianza calibrada** (`FLCONFIN` $= +0.04$, $+8.7$), manteniendo el índice de acceso en el nivel promedio (`ACCESSFP` $= -0.01$, $+1.4$, no significativo), pero queda significativamente **por debajo del promedio** en las tres dimensiones de socialización externa: educación financiera escolar (`FLSCHOOL` $= -0.08$, $-6.1$), diálogo familiar (`FLFAMILY` $= -0.10$, $-5.9$) e influencia de amigos (`FRINFLFM` $= -0.01$, $-3.5$). Su ventaja competitiva descansa en competencias transversales muy sólidas de lectura y matemática respaldadas por alto capital socioeducativo, más que en instrucción financiera formal o influencia de pares.
+
+
+## Caracterización mediante Variables Cualitativas (Activas y Suplementarias)
+
+Para completar el perfil de los cinco conglomerados examinamos ahora las **11 variables cualitativas activas** (inclusión bancaria, frecuencia de ahorro, mesada, autoeficacia, confianza digital, libros en el hogar y trayectoria educativa) junto con las **3 variables suplementarias** (`CNT`, `Region` y `Genero`). Esto permite identificar qué prácticas concretas y qué contextos geográficos o de género distinguen a cada grupo.
+
+```{r}
+#| label: paso7-grafico-cualitativas-clave
+#| echo: true
+#| fig.width: 10.5
+#| fig.height: 6.6
+
+df_cuali_clust <- res_consol$data.clust %>%
+  mutate(Grupo = factor(paste("Grupo", clust), levels = paste("Grupo", 1:k_optimo)))
+
+# Indicadores clave de inclusión bancaria, hábitos y confianza (% dentro de cada grupo)
+df_ind_cuali <- df_cuali_clust %>%
+  group_by(Grupo) %>%
+  summarise(
+    `Tiene cuenta bancaria`        = mean(FL161Q01HA == "CtaBco:Si") * 100,
+    `Tiene tarjeta débito`         = mean(FL161Q02HA == "TarjDeb:Si") * 100,
+    `No sabe si tiene cuenta`      = mean(FL161Q01HA == "CtaBco:NoSabe") * 100,
+    `Nunca ahorra en banco`        = mean(FL171Q11JA == "AhoBco:Nunca") * 100,
+    `Confianza digital (Alta/Muy)` = mean(FL163Q02HA %in% c("ConfDig:Conf", "ConfDig:MuyConf")) * 100,
+    `Sé administrar dinero (Acu.)` = mean(FL169Q05JA %in% c("GestDin:Acu", "GestDin:MuyAcu")) * 100,
+    .groups = "drop"
+  ) %>%
+  pivot_longer(cols = -Grupo, names_to = "Indicador", values_to = "Porcentaje")
+
+# Promedios globales para línea de referencia en cada panel
+ref_global_cuali <- df_cuali_clust %>%
+  summarise(
+    `Tiene cuenta bancaria`        = mean(FL161Q01HA == "CtaBco:Si") * 100,
+    `Tiene tarjeta débito`         = mean(FL161Q02HA == "TarjDeb:Si") * 100,
+    `No sabe si tiene cuenta`      = mean(FL161Q01HA == "CtaBco:NoSabe") * 100,
+    `Nunca ahorra en banco`        = mean(FL171Q11JA == "AhoBco:Nunca") * 100,
+    `Confianza digital (Alta/Muy)` = mean(FL163Q02HA %in% c("ConfDig:Conf", "ConfDig:MuyConf")) * 100,
+    `Sé administrar dinero (Acu.)` = mean(FL169Q05JA %in% c("GestDin:Acu", "GestDin:MuyAcu")) * 100
+  ) %>%
+  pivot_longer(cols = everything(), names_to = "Indicador", values_to = "Global")
+
+orden_ind_cuali <- c(
+  "Tiene cuenta bancaria", "Tiene tarjeta débito", "No sabe si tiene cuenta",
+  "Nunca ahorra en banco", "Confianza digital (Alta/Muy)", "Sé administrar dinero (Acu.)"
+)
+df_ind_cuali$Indicador     <- factor(df_ind_cuali$Indicador, levels = orden_ind_cuali)
+ref_global_cuali$Indicador <- factor(ref_global_cuali$Indicador, levels = orden_ind_cuali)
+
+ggplot(df_ind_cuali, aes(x = Grupo, y = Porcentaje, fill = Grupo)) +
+  geom_col(width = 0.68, color = "white", show.legend = FALSE) +
+  geom_hline(
+    data = ref_global_cuali,
+    aes(yintercept = Global),
+    linetype = "dashed", color = "#023047", linewidth = 0.75
+  ) +
+  geom_text(
+    aes(label = sprintf("%.1f%%", Porcentaje)),
+    vjust = -0.35, size = 3.0, fontface = "bold", color = "#023047"
+  ) +
+  facet_wrap(~ Indicador, ncol = 3) +
+  scale_fill_manual(values = paleta_pisa) +
+  ylim(0, 114) +
+  labs(
+    title    = "Comportamientos e Inclusión Financiera Clave en los 5 Grupos",
+    subtitle = "Porcentaje de estudiantes dentro de cada conglomerado (la línea punteada indica el promedio global de la muestra)",
+    x        = NULL,
+    y        = "Estudiantes en el Grupo (%)"
+  ) +
+  theme_minimal(base_size = 10.5) +
+  theme(
+    plot.title         = element_text(face = "bold", size = 13, color = "#023047"),
+    strip.text         = element_text(face = "bold", size = 10, color = "#023047"),
+    axis.text.x        = element_text(face = "bold", size = 8.8),
+    panel.grid.major.x = element_blank()
+  )
+```
+
+Las pestañas siguientes presentan primero la distribución porcentual de las variables suplementarias **Región** y **Género** en cada grupo (**Tabla 19**) y, a continuación, el extracto de las categorías cualitativas (activas y suplementarias) con mayor significancia estadística ($|v\text{-test}| > 1.96$, mostrando las $10$ modalidades más sobrerrepresentadas y las $5$ más subrepresentadas) para cada conglomerado (**Tablas 20A a 20E**).
+
+::: {.panel-tabset}
+
+### Región y Género (Tabla 19)
+
+```{r}
+#| label: paso7-tabla-sup-por-grupo
+#| echo: true
+
+tab_reg  <- prop.table(table(df_cuali_clust$Region, df_cuali_clust$Grupo), margin = 2) * 100
+glob_reg <- prop.table(table(df_cuali_clust$Region)) * 100
+
+tab_gen  <- prop.table(table(df_cuali_clust$Genero, df_cuali_clust$Grupo), margin = 2) * 100
+glob_gen <- prop.table(table(df_cuali_clust$Genero)) * 100
+
+df_comp_sup <- bind_rows(
+  data.frame(
+    Bloque    = "Región",
+    Categoria = rownames(tab_reg),
+    Global    = round(as.numeric(glob_reg[rownames(tab_reg)]), 1),
+    round(as.data.frame.matrix(tab_reg), 1),
+    check.names = FALSE, row.names = NULL
+  ),
+  data.frame(
+    Bloque    = "Género",
+    Categoria = rownames(tab_gen),
+    Global    = round(as.numeric(glob_gen[rownames(tab_gen)]), 1),
+    round(as.data.frame.matrix(tab_gen), 1),
+    check.names = FALSE, row.names = NULL
+  )
+)
+
+kable(
+  df_comp_sup,
+  col.names = c("Variable Sup.", "Categoría", "Global (%)", paste0("G", 1:k_optimo, " (%)")),
+  align = c("l", "l", "r", rep("r", k_optimo)),
+  caption = "Tabla 19. Composición porcentual de cada grupo según Región Geográfica y Género (variables suplementarias)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(3, bold = TRUE, background = "#F1F5F9", color = "#023047")
+
+# Función auxiliar para extraer Top 10 categorías positivas y Top 5 negativas por grupo (Tablas 20A-20E)
+mostrar_vtest_cuali <- function(g) {
+  mat <- res_consol$desc.var$category[[as.character(g)]]
+  rn  <- rownames(mat)
+
+  tiene_igual <- grepl("=", rn)
+  vars <- ifelse(tiene_igual, sub("=.*", "", rn), NA_character_)
+  mods <- ifelse(tiene_igual, sub("^[^=]+=", "", rn), rn)
+
+  if (any(is.na(vars))) {
+    mapa_lev <- unlist(lapply(names(base_afdm), function(v) {
+      if (is.factor(base_afdm[[v]])) setNames(rep(v, nlevels(base_afdm[[v]])), levels(base_afdm[[v]]))
+    }))
+    vars[is.na(vars)] <- unname(mapa_lev[mods[is.na(vars)]])
+  }
+
+  df_all <- data.frame(
+    Variable  = vars,
+    Modalidad = mods,
+    Rol       = ifelse(vars %in% c("CNT", "Region", "Genero"), "Suplementaria", "Activa"),
+    Cla_Mod   = round(as.numeric(mat[, "Cla/Mod"]), 1),
+    Mod_Cla   = round(as.numeric(mat[, "Mod/Cla"]), 1),
+    Global    = round(as.numeric(mat[, "Global"]), 1),
+    v_test    = round(as.numeric(mat[, "v.test"]), 2),
+    row.names = NULL,
+    stringsAsFactors = FALSE
+  )
+
+  top_pos <- df_all %>% filter(v_test > 0) %>% arrange(desc(v_test)) %>% head(10)
+  top_neg <- df_all %>% filter(v_test < 0) %>% arrange(v_test) %>% head(5) %>% arrange(desc(v_test))
+  df_out  <- bind_rows(top_pos, top_neg)
+
+  kable(
+    df_out,
+    col.names = c("Variable", "Modalidad", "Rol", "Cla/Mod (%)", "Mod/Cla (%)", "Global (%)", "v-test"),
+    align = c("l", "l", "c", "r", "r", "r", "r"),
+    caption = sprintf("Tabla 20%s. Categorías cualitativas más características (Top 10 + y Top 5 −) — Grupo %d", LETTERS[g], g)
+  ) %>%
+    kable_styling(
+      full_width = FALSE,
+      position = "center",
+      bootstrap_options = c("striped", "hover", "condensed")
+    ) %>%
+    column_spec(7, bold = TRUE, color = "#023047") %>%
+    row_spec(which(df_out$v_test > 0), background = "#F0F8FA") %>%
+    row_spec(which(df_out$v_test < 0), background = "#FFF5F2") %>%
+    scroll_box(width = "100%", height = "420px")
+}
+```
+
+### Grupo 1 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuali-g1
+#| echo: true
+mostrar_vtest_cuali(1)
+```
+
+### Grupo 2 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuali-g2
+#| echo: true
+mostrar_vtest_cuali(2)
+```
+
+### Grupo 3 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuali-g3
+#| echo: true
+mostrar_vtest_cuali(3)
+```
+
+### Grupo 4 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuali-g4
+#| echo: true
+mostrar_vtest_cuali(4)
+```
+
+### Grupo 5 (v-test)
+
+```{r}
+#| label: paso7-vtest-cuali-g5
+#| echo: true
+mostrar_vtest_cuali(5)
+```
+
+:::
+
+
+El gráfico de comportamientos clave y las **Tablas 19 y 20A–20E** permiten identificar con precisión los hábitos financieros, el capital cultural y la composición regional y de género de cada conglomerado:
+
+* **Grupo 1 — Exclusión bancaria, ausencia de ahorro y alta vulnerabilidad en América Latina:** Concentra los mayores niveles de exclusión práctica y desconfianza de toda la muestra: el **$73.8\%$** nunca ahorra en banco ($v\text{-test} = +25.5$), el **$72.2\%$** nunca recibe mesada ($+15.5$), el **$67.3\%$** carece de tarjeta débito ($+15.7$), el **$39.1\%$** declara nula confianza digital ($+23.3$, el triple del $12.9\%$ global), el **$32.3\%$** tampoco ahorra en casa ($+19.4$) y el **$22.7\%$** está muy en desacuerdo con saber administrar su dinero ($+21.3$, reuniendo el $63.2\%$ de esa categoría en toda la muestra). Apenas el **$29.4\%$** posee cuenta bancaria ($-17.5$) y el **$26.6\%$** tarjeta débito ($-17.2$). Además, concentra casi la mitad (**$49.5\%$**) de todos los estudiantes sin libros en el hogar (`Lib:0`, $16.1\%$ del grupo). En las variables suplementarias destaca una fuerte sobrerrepresentación de **América Latina**, que aporta el **$23.0\%$** del grupo frente a su $8.9\%$ global ($+14.9$; casi cuatro de cada diez latinoamericanos, el **$39.3\%$**, pertenecen a este conglomerado).
+
+* **Grupo 2 — Ahorro bancario y mesada frecuentes, pero bajo capital cultural y confianza digital moderada:** A diferencia del Grupo 1, estos estudiantes presentan una participación activa en hábitos regulares de manejo del dinero: el **$60.0\%$** ahorra en banco de forma mensual (**$35.7\%$**, $+15.5$) o semanal (**$24.3\%$**, $+12.5$) —siendo muy baja la proporción que nunca ahorra ($14.5\%$, $-21.9$)— y el **$51.0\%$** recibe mesada mensual ($31.1\%$) o semanal ($19.9\%$, con `Mesada:Nunca` en $22.4\%$, $-24.8$). Sin embargo, muestran un capital cultural hogareño acotado ($52.0\%$ tiene entre $1$ y $25$ libros), reportan poca confianza digital (`ConfDig:Poco` $= 32.0\%$, $+11.3$) y rara vez marcan los niveles más altos de autoeficacia (`GestDin:MuyAcu` $= 6.4\%$, $-16.2$) o confianza (`ConfDig:MuyConf` $= 7.3\%$, $-16.1$). Geográficamente sobresale **Asia / Medio Oriente ($34.9\%$ frente al $24.2\%$ global, $+10.8$)**, con equilibrio exacto de género ($49.8\%$ femenino y $50.2\%$ masculino).
+
+* **Grupo 3 — Orientación académica general, máxima exclusión bancaria y mayoría femenina:** Registra los niveles más bajos de bancarización formal de toda la partición: el **$84.8\%$** no tiene tarjeta débito ($+35.42$), el **$79.6\%$** nunca ahorra en banco ($+37.35$), el **$76.8\%$** no posee cuenta bancaria ($+33.68$; solo el **$18.0\%$** tiene cuenta y el **$13.8\%$** tarjeta) y el **$64.7\%$** nunca recibe mesada ($+12.89$), acompañado de baja confianza digital (`ConfDig:Nada` $= 21.4\%$, $+10.31$; `ConfDig:MuyConf` $= 6.4\%$, $-16.6$). En contraste, presenta una marcada concentración en educación secundaria alta general (`ISCED:SecAltaGen` $= 84.7\%$ frente al $66.7\%$ global, $+16.98$). En las variables suplementarias destacan **Asia / Medio Oriente ($33.0\%$, $+8.56$)** —con fuerte presencia de **Emiratos Árabes (`ARE`, $26.6\%$, $+13.11$)**— y una clara sobrerrepresentación de **mujeres ($57.5\%$ frente al $51.9\%$ global)**, la más alta entre los cinco grupos.
+* **Grupo 4 — Hábitos financieros diarios, autopercepción extrema y mayoría masculina:** Se distingue por concentrar de forma masiva las categorías **extremas** de frecuencia y confianza: el **$73.0\%$** declara ahorrar a diario en casa ($+26.25$), el **$59.0\%$** ahorra a diario en el banco ($+30.71$) y el **$27.3\%$** recibe mesada diaria ($+22.87$, reuniendo el $63.2\%$ de esta categoría). En el plano actitudinal, alrededor de siete de cada diez eligen la opción máxima de seguridad: *"Muy confiado"* en banca digital (**$71.5\%$**, $+31.69$), *"Muy de acuerdo"* en saber administrar dinero (**$70.1\%$**, $+32.00$) y en asumir responsabilidad sobre su dinero (**$69.7\%$**, $+25.38$), mientras que las opciones moderadas (*"De acuerdo"*, *"Confiado"*) quedan fuertemente subrepresentadas ($v\text{-test}$ entre $-13.8$ y $-20.5$). La inclusión bancaria es alta (`CtaBco:Si` $= 70.9\%$, `TarjDeb:Si` $= 70.4\%$) y, en las suplementarias, es el único grupo con predominio marcado del género **masculino ($58.4\%$ frente al $48.1\%$ global)**, con distribución regional relativamente cercana al promedio global.
+
+* **Grupo 5 — Bancarización casi universal, alto capital cultural y concentración en Europa y Norteamérica:** Lidera ampliamente la inclusión financiera formal: el **$93.6\%$** tiene cuenta bancaria y el **$90.9\%$** tarjeta débito (valores test positivos de magnitud máxima, reuniendo casi la mitad de todos los estudiantes bancarizados de la muestra), junto con un ahorro bancario mensual consolidado (**$34.5\%$**, $+16.1$; apenas $11.1\%$ nunca ahorra, $-28.6$) y alta confianza digital (`ConfDig:MuyConf` $= 30.3\%$, $+11.4$). En capital cultural sobresalen los hogares con bibliotecas amplias (`Lib:201-500` $= 20.7\%$, $+15.4$, concentrando el **$54.3\%$** de toda esta categoría). Geográficamente, el **$91.3\%$** del conglomerado se concentra en **Europa Occidental ($51.7\%$, $+14.5$, destacando Dinamarca y Noruega donde más del $60\%$ de sus estudiantes cae aquí)**, **Europa Oriental ($21.0\%$)** y **Norteamérica ($18.6\%$)**, mientras **Asia / Medio Oriente ($6.5\%$, $-22.6$)** y **América Latina ($2.2\%$)** tienen una presencia marginal. La distribución por género replica exactamente el promedio global ($51.9\%$ femenino y $48.1\%$ masculino).
+
+
+
+## Estudiantes Más Representativos (*Parangones*) por Conglomerado
+
+Para ilustrar con casos reales el perfil típico de cada conglomerado, extraemos mediante `res_consol$desc.ind$para` los **parangones** —los estudiantes cuya posición en el espacio factorial de $5$ dimensiones está a menor distancia euclidiana del centro de gravedad de su grupo—. Las pestañas presentan primero el estudiante más representativo (**Parangón #1**) de cada conglomerado (**Tabla 21**) y luego los **3 parangones más cercanos** por grupo (**Tabla 22**).
+
+::: {.panel-tabset}
+
+### Parangón #1 por Grupo (Tabla 21)
+
+```{r}
+#| label: paso7-parangones-principal
+#| echo: true
+
+extraer_parangones <- function(n_top = 1) {
+  do.call(rbind, lapply(1:k_optimo, function(g) {
+    vec_para <- res_consol$desc.ind$para[[as.character(g)]]
+    n_use    <- min(n_top, length(vec_para))
+    ids      <- as.character(names(vec_para)[1:n_use])
+    dists    <- as.numeric(vec_para[1:n_use])
+    sub_df   <- res_consol$data.clust[ids, , drop = FALSE]
+
+    data.frame(
+      Grupo       = paste("Grupo", g),
+      Orden       = 1:n_use,
+      ID_Fila     = ids,
+      Dist_Centro = round(dists, 3),
+      Pais        = as.character(sub_df$CNT),
+      Region      = as.character(sub_df$Region),
+      Genero      = as.character(sub_df$Genero),
+      PV1FLIT     = round(sub_df$PV1FLIT, 1),
+      PV1MATH     = round(sub_df$PV1MATH, 1),
+      PV1READ     = round(sub_df$PV1READ, 1),
+      ESCS        = round(sub_df$ESCS, 2),
+      FLCONFIN    = round(sub_df$FLCONFIN, 2),
+      ACCESSFP    = round(sub_df$ACCESSFP, 2),
+      CtaBco      = as.character(sub_df$FL161Q01HA),
+      TarjDeb     = as.character(sub_df$FL161Q02HA),
+      AhoBco      = as.character(sub_df$FL171Q11JA),
+      ConfDig     = as.character(sub_df$FL163Q02HA),
+      Libros      = as.character(sub_df$ST255Q01JA),
+      row.names   = NULL,
+      stringsAsFactors = FALSE
+    )
+  }))
+}
+
+tabla_para_1 <- extraer_parangones(1) %>%
+  select(-Orden)
+
+kable(
+  tabla_para_1,
+  col.names = c(
+    "Grupo", "Fila", "Dist.", "País", "Región", "Género",
+    "FLIT", "MATH", "READ", "ESCS", "CONF", "ACC",
+    "Cuenta", "Tarjeta", "Ahorro Bco", "Conf. Dig.", "Libros"
+  ),
+  align = c("l", "r", "r", "c", "l", "c", rep("r", 6), rep("c", 5)),
+  caption = "Tabla 21. Perfil real del estudiante más representativo (Parangón #1) de cada uno de los cinco conglomerados"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1, bold = TRUE, color = "#023047") %>%
+  scroll_box(width = "100%")
+```
+
+### Top 3 Parangones por Grupo (Tabla 22)
+
+```{r}
+#| label: paso7-parangones-top3
+#| echo: true
+
+tabla_para_3 <- extraer_parangones(3) %>%
+  select(Grupo, Orden, ID_Fila, Dist_Centro, Pais, Region, Genero, PV1FLIT, ESCS, FLCONFIN, ACCESSFP, CtaBco, AhoBco, Libros)
+
+kable(
+  tabla_para_3,
+  col.names = c(
+    "Grupo", "#", "Fila", "Dist.", "País", "Región", "Género",
+    "PV1FLIT", "ESCS", "FLCONFIN", "ACCESSFP", "Cuenta", "Ahorro Bco", "Libros"
+  ),
+  align = c("l", "c", "r", "r", "c", "l", "c", rep("r", 4), rep("c", 3)),
+  caption = "Tabla 22. Los tres estudiantes más cercanos al centro de gravedad (parangones) en cada conglomerado"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1, bold = TRUE, color = "#023047") %>%
+  scroll_box(width = "100%", height = "420px")
+```
+
+:::
+
+Los estudiantes más cercanos al centro de gravedad de cada conglomerado (**Tablas 21 y 22**) ponen rostro real a los cinco perfiles y demuestran consistencia interna dentro de cada grupo, al tiempo que confirman que estos perfiles atraviesan fronteras nacionales:
+
+* **Grupo 1 (Filas `1603` de `AUT`, `410` de `PER` y `2858` de `SAU`):** Los tres parangones comparten un patrón de doble vulnerabilidad —estatus socioeconómico muy bajo (`ESCS` entre $-0.76$ y $-1.18$), bajos puntajes en alfabetización financiera (`376` a `432`), ausencia de cuenta bancaria (`CtaBco:No`) y baja confianza financiera (`FLCONFIN` entre $-0.37$ y $-1.03$). Destaca que los dos primeros casos más típicos provengan de regiones muy distintas (**Austria**, fila `1603`, $d = 0.461$, y **Perú**, fila `410`, $d = 0.920$, con `PV1FLIT` $= 376$, `1-10` libros y sin ahorro), probando que este conglomerado agrupa vulnerabilidad estructural más allá de un solo país.
+
+
+* **Grupo 2 (Filas `1025` de `MYS`, `6046` de `USA` y `6147` de `ITA`):** Ejemplifican el contraste entre desempeño académico bajo y práctica financiera activa. El parangón principal (`1025`, **Malasia**, Femenino, $d = 0.597$) obtiene `429` puntos en finanzas (`378` en matemática) con `ESCS` $= -0.77$, pero cuenta con cuenta bancaria, ahorro bancario mensual y confianza digital; un patrón similar al del segundo parangón (`6046`, **Estados Unidos**, `383` puntos pero con cuenta y ahorro semanal).
+
+
+* **Grupo 3 (Filas `4144` de `PRT`, `4707` de `ITA` y `3812` de `ITA`):** Es el bloque más nítido en las **Tablas 21 y 22**: los tres estudiantes más típicos provienen de Europa mediterránea (**Portugal** e **Italia**), todos alcanzan puntajes altos en alfabetización financiera (`529`, `536` y `538`) y provienen de hogares de estatus socioeconómico medio-alto (`ESCS` entre $+0.53$ y $+0.92$), pero **ninguno posee cuenta bancaria (`CtaBco:No`)** y dos de ellos nunca ahorran en el banco. Esto refleja exactamente la desconexión práctica del grupo.
+
+
+* **Grupo 4 (Filas `3261` de `MYS`, `1231` de `CAN` y `6302` de `USA`):** Los tres poseen cuenta bancaria y alta actividad financiera, pero los dos parangones más cercanos al centro retratan de forma elocuente el **efecto sobreconfianza**: el parangón #1 (`3261`, **Malasia**, Masculino, $d = 0.514$) declara confianza digital máxima (`ConfDig:MuyConf`) y `ESCS` $= +0.22$, pero obtiene `464` puntos en finanzas (`419` en matemática); aún más llamativo es el parangón #2 (`1231`, **Canadá**, Masculino), que registra una confianza financiera extrema (`FLCONFIN` $= +2.32$) y ahorro bancario diario pese a tener cero libros en casa (`Lib:0`) y apenas `442` puntos.
+
+
+* **Grupo 5 (Filas `3881` de `CAN`, `4000` de `ARE` y `1685` de `AUT`):** Reúnen estudiantes bancarizados (`CtaBco:Si`) con alto capital socioeconómico (`ESCS` entre $+0.71$ y $+1.06$) y confianza moderada o calibrada (`FLCONFIN` entre $-0.16$ y $+0.15$). El parangón principal (`3881`, **Canadá**, Masculino, $d = 0.413$) alcanza `566` puntos en finanzas con `ESCS` $= +0.71$, cuenta bancaria y tarjeta débito, y el tercer parangón (`1685`, **Austria**, Femenino) llega a `582` puntos con `101-200` libros y ahorro mensual.
+
 
 
 
