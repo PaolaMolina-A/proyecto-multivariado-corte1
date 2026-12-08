@@ -1324,9 +1324,9 @@ La **Tabla 12** confirma el buen balance de la partición jerárquica inicial de
 
 ------------------------------------------------------------------------
 
-# Exportación de Empalme para la Segunda Parte (Pasos 6 al 9)
+# Exportación de Empalme para la Segunda Parte 
 
-Para permitir que la segunda parte del documento (Pasos 6 al 9) se desarrolle de forma reproducible sin tener que repetir el cálculo del AFDM ni del árbol de Ward, guardamos dentro de `Corte_3/` el archivo **`insumos_puntos_6_a_9.rds`** con los cinco objetos requeridos (`base_afdm`, `res_afdm`, `ejes_ret`, `res_ward` y `k_optimo`).
+Para permitir que la segunda parte del documento se desarrolle de forma reproducible sin tener que repetir el cálculo del AFDM ni del árbol de Ward, guardamos dentro de `Corte_3/` el archivo **`insumos_puntos_6_a_9.rds`** con los cinco objetos requeridos (`base_afdm`, `res_afdm`, `ejes_ret`, `res_ward` y `k_optimo`).
 
 ```{r}
 #| label: exportacion-empalme-rds
@@ -1646,11 +1646,11 @@ ggplot(df_plot_consol, aes(x = Grupo, y = Inercia_Intra, fill = Etapa)) +
   labs(
     title    = "Inercia Intra-clase por Conglomerado: Antes y Después de la Consolidación",
     subtitle = sprintf(
-      "La inercia explicada (B5 / I5D) aumenta de %.2f%% a %.2f%% tras reubicar %.1f%% de los estudiantes",
+      "La inercia explicada aumenta de %.2f%% a %.2f%% tras reubicar %.1f%% de los estudiantes",
       pct_exp_antes, pct_exp_despues, pct_reubicados
     ),
     x    = "Conglomerado",
-    y    = "Inercia Intra-clase (Wk)",
+    y    = "Inercia Intra-clase por Grupo",
     fill = "Etapa de Agrupamiento"
   ) +
   theme_minimal(base_size = 11) +
@@ -2228,9 +2228,487 @@ Los estudiantes más cercanos al centro de gravedad de cada conglomerado (**Tabl
 * **Grupo 5 (Filas `3881` de `CAN`, `4000` de `ARE` y `1685` de `AUT`):** Reúnen estudiantes bancarizados (`CtaBco:Si`) con alto capital socioeconómico (`ESCS` entre $+0.71$ y $+1.06$) y confianza moderada o calibrada (`FLCONFIN` entre $-0.16$ y $+0.15$). El parangón principal (`3881`, **Canadá**, Masculino, $d = 0.413$) alcanza `566` puntos en finanzas con `ESCS` $= +0.71$, cuenta bancaria y tarjeta débito, y el tercer parangón (`1685`, **Austria**, Femenino) llega a `582` puntos con `101-200` libros y ahorro mensual.
 
 
+## Síntesis y Denominación Oficial de los Cinco Perfiles Estudiantiles
+
+Integrando los valores test cuantitativos, las categorías cualitativas activas y suplementarias y los estudiantes parangones, bautizamos oficialmente los cinco conglomerados con denominaciones descriptivas que sintetizan su perfil socioeducativo y conductual (**Tabla 23**). Estas etiquetas se mantendrán de forma consistente en la proyección factorial del Paso 8 y en las recomendaciones finales del Paso 9.
+
+```{r}
+#| label: paso7-tabla-bautizo-grupos
+#| echo: true
+
+nombres_grupos <- c(
+  "1" = "Vulnerabilidad Integral y Exclusión",
+  "2" = "Rezago Académico con Socialización y Ahorro",
+  "3" = "Talento Académico Desbancarizado",
+  "4" = "Práctica Intensiva y Sobreconfianza",
+  "5" = "Élite Socioeducativa y Bancarización Autónoma"
+)
+
+etiquetas_cortas <- c(
+  "1" = "G1: Vulnerabilidad Integral",
+  "2" = "G2: Rezago con Ahorro",
+  "3" = "G3: Talento Desbancarizado",
+  "4" = "G4: Sobreconfianza Práctica",
+  "5" = "G5: Élite Autónoma"
+)
+
+rasgo_clave <- c(
+  "1" = "Rezago en las 13 variables; sin ahorro; alta presencia de América Latina.",
+  "2" = "Puntajes más bajos en lectura y finanzas pese a ahorro regular y clases/amigos.",
+  "3" = "Altos puntajes y buen ESCS, pero mínima bancarización; mayoría femenina.",
+  "4" = "Líder en confianza, ahorro diario y acceso, pero puntaje bajo el promedio; mayoría masculina.",
+  "5" = "Máximo puntaje, bancarización casi total y alto capital cultural; eje Europa–Norteamérica."
+)
+
+tabla_bautizo <- res_consol$data.clust %>%
+  mutate(clust_chr = as.character(clust)) %>%
+  group_by(clust_chr) %>%
+  summarise(
+    n         = n(),
+    Pct       = round(100 * n() / nrow(res_consol$data.clust), 1),
+    PV1FLIT   = round(mean(PV1FLIT), 1),
+    ESCS      = round(mean(ESCS), 2),
+    FLCONFIN  = round(mean(FLCONFIN), 2),
+    Cta_Si    = round(100 * mean(FL161Q01HA == "CtaBco:Si"), 1),
+    Aho_Nunca = round(100 * mean(FL171Q11JA == "AhoBco:Nunca"), 1),
+    Conf_Dig  = round(100 * mean(FL163Q02HA %in% c("ConfDig:Conf", "ConfDig:MuyConf")), 1),
+    .groups   = "drop"
+  ) %>%
+  arrange(as.integer(clust_chr)) %>%
+  mutate(
+    Grupo      = paste("Grupo", clust_chr),
+    Perfil     = unname(nombres_grupos[clust_chr]),
+    Rasgo      = unname(rasgo_clave[clust_chr])
+  ) %>%
+  select(Grupo, Perfil, n, Pct, PV1FLIT, ESCS, FLCONFIN, Cta_Si, Aho_Nunca, Conf_Dig, Rasgo)
+
+kable(
+  tabla_bautizo,
+  col.names = c(
+    "Grupo", "Denominación Oficial del Perfil", "n", "%",
+    "PV1FLIT", "ESCS", "FLCONFIN",
+    "Cuenta (%)", "Nunca Ahorra (%)", "Conf. Dig. (%)",
+    "Rasgo Distintivo Clave"
+  ),
+  align = c("l", "l", "r", "r", "r", "r", "r", "r", "r", "r", "l"),
+  caption = "Tabla 23. Síntesis ejecutiva y denominación oficial de los cinco perfiles estudiantiles consolidados (N = 6.429)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1:2, bold = TRUE, color = "#023047") %>%
+  scroll_box(width = "100%")
+```
+
+
+La **Tabla 23** sintetiza la tipología definitiva de los $6.429$ estudiantes y demuestra que la segmentación obtenida responde directamente al objetivo del estudio: en lugar de ordenar a los jóvenes en una sola escala lineal, separa cinco perfiles claramente diferenciados que exigen intervenciones educativas distintas.
+
+En el extremo de menor rendimiento académico se concentra el **$38.8\%$** de la muestra, dividido en dos realidades opuestas en cuanto a práctica financiera: el **Grupo 1 (*Vulnerabilidad Integral y Exclusión*, $15.2\%$, $424$ puntos)** carece simultáneamente de capital socioeconómico (`ESCS` $= -1.08$), inclusión bancaria ($29.4\%$ con cuenta; $73.8\%$ nunca ahorra) y confianza digital ($34.9\%$); mientras que el **Grupo 2 (*Rezago Académico con Socialización y Ahorro*, $23.6\%$, $420$ puntos)** ya participa activamente en hábitos de ahorro bancario (solo $14.5\%$ nunca ahorra) y supera la mitad en tenencia de cuenta ($51.6\%$), pero sigue presentando la brecha cognitiva más amplia ($153$ puntos por debajo del Grupo 5).
+
+Por su parte, la mitad exacta de la muestra (**$50.0\%$**) alcanza desempeños académicos altos, pero también se parte en dos mundos muy distintos frente al sistema bancario: el **Grupo 3 (*Talento Académico Desbancarizado*, $21.9\%$, $543$ puntos, `ESCS` $= +0.39$)** registra la menor inclusión financiera formal de toda la partición (apenas $18.0\%$ con cuenta y $79.6\%$ sin ahorro bancario), frente al **Grupo 5 (*Élite Socioeducativa y Bancarización Autónoma*, $28.1\%$, $573$ puntos)**, que combina el mayor capital socioeconómico (`ESCS` $= +0.68$) con una bancarización casi universal ($93.6\%$ con cuenta y $84.9\%$ de confianza digital). Finalmente, el **Grupo 4 (*Práctica Intensiva y Sobreconfianza*, $11.2\%$, $482$ puntos)** constituye un segmento de alerta específica: exhibe la máxima confianza financiera (`FLCONFIN` $= +1.00$) y digital ($93.2\%$) de toda la base, pero rinde $91$ puntos por debajo de la élite académica, evidenciando que la seguridad subjetiva y la exposición cotidiana no reemplazan la formación técnica.
+
+
+
 
 
 # Proyección de los Grupos sobre Planos Factoriales y Reflexiones Finales
+
+Una vez caracterizados y denominados los cinco perfiles estudiantiles, proyectamos la partición consolidada sobre el espacio factorial del AFDM. Esta representación cumple un doble propósito: comprobar geométricamente la separación de los cinco conglomerados en los ejes retenidos e **integrar en un mismo plano los grupos, las categorías cualitativas más discriminantes y las variables suplementarias de contexto**, ofreciendo una síntesis visual directa de toda la estrategia de agrupamiento.
+
+## Posición de los Centroides y Separación en los Cinco Ejes Retenidos
+
+Antes de inspeccionar los planos bidimensionales, las **Tablas 24A y 24B** cuantifican la posición exacta del centro de gravedad de cada perfil en las cinco dimensiones retenidas, la proporción de varianza de cada eje explicada por la partición ($\eta^2$) y las distancias euclidianas entre centroides en el espacio completo de $5$ dimensiones.
+
+::: {.panel-tabset}
+
+### Centroides por Eje (Tabla 24A)
+
+```{r}
+#| label: paso8-tabla-centroides
+#| echo: true
+
+coords_5d <- as.data.frame(res_afdm$ind$coord[rownames(res_consol$data.clust), 1:ejes_ret])
+colnames(coords_5d) <- paste0("Dim", 1:ejes_ret)
+
+df_ind_clust <- coords_5d %>%
+  mutate(
+    clust_chr    = as.character(res_consol$data.clust$clust),
+    Perfil_Corto = factor(unname(etiquetas_cortas[clust_chr]), levels = unname(etiquetas_cortas)),
+    Perfil_Largo = unname(nombres_grupos[clust_chr])
+  )
+
+centroides_5d <- df_ind_clust %>%
+  group_by(clust_chr, Perfil_Corto, Perfil_Largo) %>%
+  summarise(
+    across(all_of(paste0("Dim", 1:ejes_ret)), ~ mean(.x)),
+    .groups = "drop"
+  ) %>%
+  arrange(as.integer(clust_chr))
+
+# Porcentaje de varianza de cada eje explicado por los 5 grupos (eta cuadrado)
+eta2_ejes <- sapply(paste0("Dim", 1:ejes_ret), function(d) {
+  100 * summary(lm(df_ind_clust[[d]] ~ df_ind_clust$clust_chr))$r.squared
+})
+
+tabla_centroides <- centroides_5d %>%
+  mutate(
+    Grupo = paste("Grupo", clust_chr),
+    across(all_of(paste0("Dim", 1:ejes_ret)), ~ round(.x, 3))
+  ) %>%
+  select(Grupo, Perfil = Perfil_Largo, Dim1, Dim2, Dim3, Dim4, Dim5)
+
+fila_eta2 <- data.frame(
+  Grupo  = "η² (%)",
+  Perfil = "Varianza del eje explicada por la partición",
+  Dim1   = round(eta2_ejes["Dim1"], 1),
+  Dim2   = round(eta2_ejes["Dim2"], 1),
+  Dim3   = round(eta2_ejes["Dim3"], 1),
+  Dim4   = round(eta2_ejes["Dim4"], 1),
+  Dim5   = round(eta2_ejes["Dim5"], 1),
+  stringsAsFactors = FALSE
+)
+
+tabla_centroides_show <- bind_rows(tabla_centroides, fila_eta2)
+
+kable(
+  tabla_centroides_show,
+  col.names = c("Grupo", "Perfil Consolidado", "Dim 1", "Dim 2", "Dim 3", "Dim 4", "Dim 5"),
+  align = c("l", "l", rep("r", 5)),
+  caption = "Tabla 24A. Coordenadas de los centroides de los cinco grupos en los ejes retenidos y varianza explicada por eje (η²)"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1:2, bold = TRUE, color = "#023047") %>%
+  row_spec(nrow(tabla_centroides_show), bold = TRUE, background = "#EDF6F9", color = "#023047")
+```
+
+### Distancias entre Centroides en 5D (Tabla 24B)
+
+```{r}
+#| label: paso8-tabla-distancias
+#| echo: true
+
+mat_cent <- as.matrix(centroides_5d[, paste0("Dim", 1:ejes_ret)])
+rownames(mat_cent) <- paste0("G", centroides_5d$clust_chr)
+
+mat_dist_5d <- as.matrix(dist(mat_cent, method = "euclidean"))
+tabla_dist_5d <- as.data.frame(round(mat_dist_5d, 2))
+tabla_dist_5d <- cbind(Grupo = paste0("G", centroides_5d$clust_chr, ": ", sub("^G[0-9]+: ", "", centroides_5d$Perfil_Corto)), tabla_dist_5d)
+rownames(tabla_dist_5d) <- NULL
+
+kable(
+  tabla_dist_5d,
+  align = c("l", rep("r", k_optimo)),
+  caption = "Tabla 24B. Matriz de distancias euclidianas entre los centroides de los cinco perfiles en el espacio factorial de 5 dimensiones"
+) %>%
+  kable_styling(
+    full_width = FALSE,
+    position = "center",
+    bootstrap_options = c("striped", "hover", "condensed")
+  ) %>%
+  column_spec(1, bold = TRUE, color = "#023047")
+```
+
+:::
+
+
+Las **Tablas 24A y 24B** verifican la calidad geométrica de la partición en el espacio completo de cinco dimensiones y justifican por qué fue necesario retener más allá del primer plano factorial:
+
+* **Poder discriminante de los ejes (Tabla 24A):** La partición en cinco grupos explica el **$66.1\%$** de la varianza de la **Dimensión 1** y el **$53.0\%$** de la **Dimensión 2**, confirmando que los dos primeros ejes estructuran la separación principal. En la **Dimensión 1**, los centroides ordenan con claridad el capital socioeducativo y el desempeño cognitivo desde el extremo negativo del **Grupo 1 (`-3.027`)** y el **Grupo 2 (`-1.308`)**, pasando por una zona intermedia-positiva para el **Grupo 3 (`+0.458`)** y el **Grupo 4 (`+0.697`)**, hasta el liderazgo del **Grupo 5 (`+2.105`)**. En la **Dimensión 2**, el **Grupo 4 (`+2.806`)** y el **Grupo 2 (`+0.993`)** se sitúan en el semieje positivo de práctica y socialización, en oposición directa al **Grupo 3 (`-1.406`)** y el **Grupo 1 (`-1.226`)**, mientras el **Grupo 5 (`-0.193`)** permanece próximo al origen con un perfil equilibrado.
+
+* **Aporte decisivo de los ejes adicionales (Dimensiones 3 y 5):** Retener cinco dimensiones resulta clave para diferenciar matices que el primer plano no basta para separar. La **Dimensión 3 ($\eta^2 = 42.2\%$)** establece un fuerte contraste entre el **Grupo 2 (`+1.262`)** y el **Grupo 4 (`-1.784`)**, diferenciando el ahorro regular del patrón extremo de práctica diaria y sobreconfianza. Por su parte, la **Dimensión 5 ($\eta^2 = 29.0\%$)** separa nítidamente al **Grupo 3 (`+1.250`)** del **Grupo 5 (`-0.776`)** en función de la tenencia bancaria formal. En cambio, la **Dimensión 4 ($\eta^2 = 5.2\%$)** tiene un peso marginal en la separación entre perfiles.
+
+* **Separación global entre perfiles en 5D (Tabla 24B):** Todos los pares de centroides guardan distancias euclidianas holgadas (entre **$3.04$** y **$5.59$** unidades), descartando solapamientos o perfiles redundantes. Las mayores distancias separan al **Grupo 1** frente al **Grupo 4 (`5.59`)** y al **Grupo 5 (`5.40`)**, así como al **Grupo 3** frente al **Grupo 4 (`4.73`)**, reflejando contrastes simultáneos en desempeño y confianza práctica. Los perfiles más próximos entre sí son el **Grupo 3 y el Grupo 5 (`3.04`)** —que comparten un rendimiento académico favorable pero divergen en inclusión bancaria— y el **Grupo 1 con el Grupo 2 (`3.58`)**, que comparten rezago académico pero divergen en hábitos de ahorro y socialización.
+
+
+## Mapas Factoriales Integrados de la Segmentación
+
+Los tres gráficos siguientes proyectan los $6.429$ estudiantes y las elipses de concentración al $68\%$ de cada perfil sobre los principales planos del AFDM, superponiendo primero las modalidades cualitativas más discriminantes (vista integrada), luego las categorías suplementarias de región y género, y finalmente el plano complementario de las Dimensiones 1 y 3.
+
+::: {.panel-tabset}
+
+### Mapa Integrado: Grupos + Categorías Clave (Plano 1–2)
+
+
+```{r}
+
+#| label: paso8-mapa-integrado-12
+#| echo: true
+#| fig.width: 10.5
+#| fig.height: 7.5
+
+colores_grupos <- setNames(paleta_pisa, unname(etiquetas_cortas))
+
+mods_clave_12 <- c(
+  "CtaBco:Si", "CtaBco:No", "TarjDeb:No",
+  "AhoBco:Nunca", "AhoBco:Mensual", "AhoBco:Diario",
+  "ConfDig:Nada", "ConfDig:MuyConf",
+  "GestDin:MuyDes", "GestDin:MuyAcu",
+  "Mesada:Nunca", "Mesada:Diario",
+  "Lib:0", "Lib:201-500"
+)
+
+mods_ok_12 <- intersect(mods_clave_12, rownames(res_afdm$quali.var$coord))
+
+df_mods_12 <- data.frame(
+  Modalidad = mods_ok_12,
+  Dim1      = res_afdm$quali.var$coord[mods_ok_12, 1],
+  Dim2      = res_afdm$quali.var$coord[mods_ok_12, 2],
+  stringsAsFactors = FALSE
+)
+
+centroides_plot_12 <- centroides_5d %>%
+  arrange(as.integer(clust_chr)) %>%
+  mutate(
+    dx = c(-1.0, -1.4,  0.9, 1.7, 1.3),
+    dy = c(-0.9,  1.2, -1.2, 0.7, 0.4)
+  )
+
+var_d1 <- res_afdm$eig[1, 2]
+var_d2 <- res_afdm$eig[2, 2]
+
+ggplot() +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey65") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey65") +
+  geom_point(
+    data = df_ind_clust,
+    aes(x = Dim1, y = Dim2, color = Perfil_Corto),
+    size = 0.75, alpha = 0.14
+  ) +
+  stat_ellipse(
+    data = df_ind_clust,
+    aes(x = Dim1, y = Dim2, color = Perfil_Corto, fill = Perfil_Corto),
+    geom = "polygon", level = 0.68, alpha = 0.10, linewidth = 0.95
+  ) +
+  geom_point(
+    data = df_mods_12,
+    aes(x = Dim1, y = Dim2),
+    shape = 18, size = 3.0, color = "#1D3557"
+  ) +
+  geom_text_repel(
+    data = df_mods_12,
+    aes(x = Dim1, y = Dim2, label = Modalidad),
+    size = 3.1, fontface = "italic", color = "#1D3557",
+    force = 4, box.padding = 0.40, point.padding = 0.25,
+    min.segment.length = 0, max.overlaps = Inf,
+    segment.color = "grey55", segment.size = 0.35, seed = 123
+  ) +
+  geom_point(
+    data = centroides_plot_12,
+    aes(x = Dim1, y = Dim2, fill = Perfil_Corto),
+    shape = 21, size = 5.2, color = "white", stroke = 1.2
+  ) +
+  geom_label_repel(
+    data = centroides_plot_12,
+    aes(x = Dim1, y = Dim2, label = Perfil_Corto, fill = Perfil_Corto),
+    nudge_x = centroides_plot_12$dx,
+    nudge_y = centroides_plot_12$dy,
+    color = "white", fontface = "bold", size = 3.3,
+    force = 0.5, box.padding = 0.35, min.segment.length = 0,
+    segment.color = "grey30", segment.size = 0.55,
+    max.overlaps = Inf, label.padding = unit(0.22, "lines"),
+    show.legend = FALSE, seed = 123
+  ) +
+  coord_cartesian(xlim = c(-5.6, 4.8), ylim = c(-3.8, 4.6)) +
+  scale_color_manual(values = colores_grupos, name = "Perfil Estudiantil") +
+  scale_fill_manual(values = colores_grupos, name = "Perfil Estudiantil") +
+  labs(
+    title    = "Proyección Integrada de los Cinco Perfiles y Categorías Clave (Plano 1–2)",
+    subtitle = "Nube de 6.429 estudiantes, elipses de concentración al 68%, centroides y modalidades discriminantes (rombos)",
+    x        = sprintf("Dimensión 1: Capital Socioeducativo y Rendimiento (%.2f%%)", var_d1),
+    y        = sprintf("Dimensión 2: Acceso, Confianza y Socialización Práctica (%.2f%%)", var_d2)
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    legend.position = "bottom"
+  ) +
+  guides(
+    color = guide_legend(nrow = 2, override.aes = list(alpha = 1, size = 3)),
+    fill  = "none"
+  )
+
+```
+
+
+### Grupos + Región y Género Suplementarios (Plano 1–2)
+
+```{r}
+#| label: paso8-mapa-suplementarias-12
+#| echo: true
+#| fig.width: 10.0
+#| fig.height: 6.8
+
+cats_sup_rg <- intersect(
+  c(levels(base_afdm$Region), levels(base_afdm$Genero)),
+  rownames(res_afdm$quali.sup$coord)
+)
+
+df_sup_12 <- data.frame(
+  Categoria = cats_sup_rg,
+  Tipo      = ifelse(cats_sup_rg %in% levels(base_afdm$Region), "Región", "Género"),
+  Dim1      = res_afdm$quali.sup$coord[cats_sup_rg, 1],
+  Dim2      = res_afdm$quali.sup$coord[cats_sup_rg, 2],
+  stringsAsFactors = FALSE
+)
+
+ggplot() +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey65") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey65") +
+  stat_ellipse(
+    data = df_ind_clust,
+    aes(x = Dim1, y = Dim2, color = Perfil_Corto, fill = Perfil_Corto),
+    geom = "polygon", level = 0.68, alpha = 0.12, linewidth = 0.95
+  ) +
+  geom_point(
+    data = centroides_5d,
+    aes(x = Dim1, y = Dim2, fill = Perfil_Corto),
+    shape = 21, size = 5.0, color = "white", stroke = 1.2
+  ) +
+  geom_label_repel(
+    data = centroides_5d,
+    aes(x = Dim1, y = Dim2, label = Perfil_Corto, fill = Perfil_Corto),
+    color = "white", fontface = "bold", size = 3.2,
+    box.padding = 0.50, max.overlaps = Inf, show.legend = FALSE
+  ) +
+  geom_point(
+    data = df_sup_12,
+    aes(x = Dim1, y = Dim2, shape = Tipo),
+    size = 3.8, color = "#111111"
+  ) +
+  geom_text_repel(
+    data = df_sup_12,
+    aes(x = Dim1, y = Dim2, label = Categoria),
+    size = 3.4, fontface = "bold", color = "#111111",
+    box.padding = 0.35, point.padding = 0.25, max.overlaps = Inf
+  ) +
+  scale_color_manual(values = colores_grupos, name = "Perfil Estudiantil") +
+  scale_fill_manual(values = colores_grupos, name = "Perfil Estudiantil") +
+  scale_shape_manual(values = c("Región" = 17, "Género" = 15), name = "Suplementarias") +
+  labs(
+    title    = "Posición de Regiones y Género sobre las Elipses de los Cinco Perfiles (Plano 1–2)",
+    subtitle = "Variables suplementarias proyectadas (triángulos = Región; cuadrados = Género) sobre elipses al 68%",
+    x        = sprintf("Dimensión 1: Capital Socioeducativo y Rendimiento (%.2f%%)", var_d1),
+    y        = sprintf("Dimensión 2: Acceso, Confianza y Socialización Práctica (%.2f%%)", var_d2)
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    legend.position = "bottom"
+  ) +
+  guides(
+    color = guide_legend(nrow = 2),
+    fill  = "none"
+  )
+```
+
+### Separación Complementaria en Ahorro y Autonomía (Plano 1–3)
+
+```{r}
+#| label: paso8-mapa-plano-13
+#| echo: true
+#| fig.width: 10.0
+#| fig.height: 6.8
+
+var_d3 <- res_afdm$eig[3, 2]
+
+mods_clave_13 <- intersect(
+  c("AhoBco:Diario", "AhoCasa:Diario", "AhoBco:Nunca", "AhoBco:Mensual",
+    "GestDin:MuyAcu", "ConfDig:MuyConf", "CtaBco:Si", "CtaBco:No"),
+  rownames(res_afdm$quali.var$coord)
+)
+
+df_mods_13 <- data.frame(
+  Modalidad = mods_clave_13,
+  Dim1      = res_afdm$quali.var$coord[mods_clave_13, 1],
+  Dim3      = res_afdm$quali.var$coord[mods_clave_13, 3],
+  stringsAsFactors = FALSE
+)
+
+ggplot() +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey65") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey65") +
+  geom_point(
+    data = df_ind_clust,
+    aes(x = Dim1, y = Dim3, color = Perfil_Corto),
+    size = 0.75, alpha = 0.16
+  ) +
+  stat_ellipse(
+    data = df_ind_clust,
+    aes(x = Dim1, y = Dim3, color = Perfil_Corto, fill = Perfil_Corto),
+    geom = "polygon", level = 0.68, alpha = 0.10, linewidth = 0.95
+  ) +
+  geom_point(
+    data = df_mods_13,
+    aes(x = Dim1, y = Dim3),
+    shape = 18, size = 3.0, color = "#1D3557"
+  ) +
+  geom_text_repel(
+    data = df_mods_13,
+    aes(x = Dim1, y = Dim3, label = Modalidad),
+    size = 3.0, fontface = "italic", color = "#1D3557",
+    box.padding = 0.30, max.overlaps = Inf,
+    segment.color = "grey55", segment.size = 0.35
+  ) +
+  geom_point(
+    data = centroides_5d,
+    aes(x = Dim1, y = Dim3, fill = Perfil_Corto),
+    shape = 21, size = 5.2, color = "white", stroke = 1.2
+  ) +
+  geom_label_repel(
+    data = centroides_5d,
+    aes(x = Dim1, y = Dim3, label = Perfil_Corto, fill = Perfil_Corto),
+    color = "white", fontface = "bold", size = 3.3,
+    box.padding = 0.50, max.overlaps = Inf, show.legend = FALSE
+  ) +
+  scale_color_manual(values = colores_grupos, name = "Perfil Estudiantil") +
+  scale_fill_manual(values = colores_grupos, name = "Perfil Estudiantil") +
+  labs(
+    title    = "Proyección de los Cinco Perfiles en el Plano 1–3 (Capital Socioeducativo vs. Ahorro y Autonomía)",
+    subtitle = "Muestra la separación vertical adicional capturada por la tercera dimensión retenida (elipses al 68%)",
+    x        = sprintf("Dimensión 1: Capital Socioeducativo y Rendimiento (%.2f%%)", var_d1),
+    y        = sprintf("Dimensión 3: Hábitos Intensivos de Ahorro y Autonomía (%.2f%%)", var_d3)
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title      = element_text(face = "bold", size = 13, color = "#023047"),
+    axis.title      = element_text(face = "bold"),
+    legend.position = "bottom"
+  ) +
+  guides(
+    color = guide_legend(nrow = 2, override.aes = list(alpha = 1, size = 3)),
+    fill  = "none"
+  )
+```
+
+:::
+
+La proyección simultánea de los cinco perfiles sobre los planos factoriales principales (**Planos 1–2 y 1–3**) permite visualizar cómo se articulan el capital socioeducativo, las prácticas financieras, el territorio y el género en el espacio multivariado:
+
+* **Mapa 1 — Arquitectura radial de perfiles y categorías clave (Plano 1–2):** Las cinco elipses de concentración se distribuyen alrededor del origen sin solaparse en sus núcleos, confirmando que el desempeño cognitivo (**Dimensión 1**) y la práctica con confianza (**Dimensión 2**) operan como dimensiones diferenciadas. A lo largo del eje horizontal, el capital cultural traza un gradiente nítido desde `Lib:0` (`-2.62, +0.25`) —junto a **G1: Vulnerabilidad Integral (`-3.03, -1.23`)**— hasta `Lib:201-500` (`+1.82, -0.57`), prácticamente alineado con **G5: Élite Autónoma (`+2.11, -0.19`)**. En el cuadrante inferior izquierdo, `GestDin:MuyDes` (`-1.92, -1.80`) y `ConfDig:Nada` (`-1.33, -1.97`) anclan la exclusión integral de **G1**, mientras que `CtaBco:No` (`-0.90, -0.56`), `TarjDeb:No` (`-0.82, -0.58`), `AhoBco:Nunca` (`-0.70, -1.10`) y `Mesada:Nunca` (`+0.07, -0.77`) trazan la franja inferior que conecta a **G1** con **G3: Talento Desbancarizado (`+0.46, -1.41`)**. En contraste, el techo del eje vertical agrupa las categorías de máxima confianza y uso diario —`AhoBco:Diario` (`+0.81, +1.67`), `ConfDig:MuyConf` (`+1.24, +1.34`) y `GestDin:MuyAcu` (`+0.79, +1.21`)— en torno a **G4: Sobreconfianza Práctica (`+0.70, +2.81`)**. Resulta especialmente reveladora la posición de `Mesada:Diario` (`-0.50, +3.61`), que alcanza el extremo más alto de la práctica cotidiana pero sobre el semieje negativo del rendimiento (entre **G2** y **G4**), evidenciando que la liquidez diaria sin soporte académico no conduce a la élite financiera; esta última se vincula más bien con la bancarización y el ahorro regular (`CtaBco:Si` en `+0.78, +0.31` y `AhoBco:Mensual` en `+0.44, +0.36`).
+
+* **Mapa 2 — Brecha geográfica horizontal frente a brecha de género vertical (Plano 1–2 con suplementarias):** Al proyectar las variables sociodemográficas ilustrativas se observa una diferenciación estructural muy marcada. La **Región** se ordena de manera casi estrictamente horizontal sobre la **Dimensión 1**: **América Latina (`-2.02, +0.18`)** se posiciona en el extremo izquierdo, en la zona de intersección entre **G1** y **G2**, y **Asia / Medio Oriente (`-0.61, +0.25`)** se ubica dentro del radio de **G2: Rezago con Ahorro (`-1.31, +0.99`)**. Del lado derecho del plano (`Dim 1 > 0`), **Europa Oriental (`+0.31, -0.07`)**, **Europa Occidental (`+0.46, -0.17`)** y **Norteamérica (`+0.81, -0.03`)** se agrupan en el territorio compartido por **G3** y **G5**, siendo Norteamérica la región más próxima al núcleo de la élite autónoma. Por el contrario, el **Género** no presenta separación relevante sobre el eje de capital socioeducativo y desempeño (`Femenino: -0.08`, `Masculino: +0.08`), pero sí muestra un desplazamiento vertical opuesto en la **Dimensión 2**: el estudiantado **Masculino (`+0.21`)** se orienta hacia el semieje de mayor autoconfianza y práctica (**G4** y **G2**), mientras el **Femenino (`-0.19`)** desciende hacia el cuadrante de **G3**, reflejando una brecha asociada a la confianza subjetiva y la bancarización más que a la capacidad académica.
+
+* **Mapa 3 — Ahorro periódico estructurado frente a intensidad diaria y sobreconfianza (Plano 1–3):** El tercer plano factorial desagrega la estructura interna de los hábitos financieros e invierte por completo la posición relativa de los dos perfiles más activos en la Dimensión 2. Mientras **G2 (`-1.31, +1.26`)** asciende al extremo positivo de la **Dimensión 3**, **G4 (`+0.70, -1.78`)** desciende al extremo negativo. En el semieje superior (`Dim 3 > 0`), `AhoBco:Mensual` (`+0.44, +1.16`) actúa como eje articulador entre **G2** y **G5 (`+2.11, +0.41`)**, identificando un patrón de ahorro bancario periódico y regulado. En el semieje inferior (`Dim 3 < 0`), el núcleo de **G4** concentra las modalidades de práctica diaria y seguridad máxima —`GestDin:MuyAcu` (`+0.79, -1.51`), `AhoBco:Diario` (`+0.81, -1.33`), `ConfDig:MuyConf` (`+1.24, -1.17`) y `AhoCasa:Diario` (`-0.05, -1.11`)—, diferenciando nítidamente el hábito financiero sostenido del reporte intensivo asociado a sobreconfianza. Por su parte, **G1 (`-3.03, -0.86`)** y **G3 (`+0.46, -0.38`)** permanecen en el cuadrante inferior junto a la ausencia de ahorro bancario (`AhoBco:Nunca` en `-0.70, -0.68` y `CtaBco:No` en `-0.90, -0.27`).
+
+En conjunto, la lectura integrada de los tres mapas demuestra que la madurez financiera observada en **G5** no emerge ni de la sola exposición cotidiana al dinero ni de la autoconfianza elevada (**G4**), ni se garantiza únicamente mediante buen desempeño escolar sin acceso institucional (**G3**); requiere la convergencia entre capital socioeducativo, hábitos de ahorro regulares y bancarización formal autónoma, factores que hoy muestran brechas profundas tanto por territorio como por confianza de género.
+
+## Reflexiones Finales sobre el Agrupamiento Realizado
+
+Al evaluar en conjunto todo el flujo de minería de datos aplicado sobre los $6.429$ estudiantes —desde el AFDM con $24$ variables activas y $3$ suplementarias hasta la partición consolidada en cinco perfiles— se confirman cuatro conclusiones técnicas clave sobre la calidad del agrupamiento:
+
+* **Solidez geométrica de la partición:** Retener cinco ejes factoriales ($29.10\%$ de inercia total) y aplicar la estrategia Ward seguida de consolidación por *k-means* produjo una segmentación que explica el **$45.62\%$** de la inercia en el subespacio 5D. Las distancias euclidianas entre todos los pares de centroides oscilan entre **$3.04$** (**G3** frente a **G5**) y **$5.59$** (**G1** frente a **G4**), demostrando que los cinco grupos ocupan regiones bien diferenciadas y no presentan redundancias.
+* **Justificación empírica de la dimensionalidad retenida:** La partición discrimina con fuerza sobre la **Dimensión 1 ($\eta^2 = 66.1\%$)**, la **Dimensión 2 ($\eta^2 = 53.0\%$)**, la **Dimensión 3 ($\eta^2 = 42.2\%$)** y la **Dimensión 5 ($\eta^2 = 29.0\%$)**. Si el agrupamiento se hubiera restringido únicamente al primer plano factorial, se habrían perdido dos distinciones críticas para la política educativa: la separación entre ahorro mensual planificado y sobreconfianza diaria (**G2 vs. G4** en la Dimensión 3) y la brecha de bancarización formal entre estudiantes de buen rendimiento (**G3 vs. G5** en la Dimensión 5).
+* **Valor del reconocimiento de patrones no triviales:** Más allá de reproducir una escala simple de rendimiento alto frente a bajo, la segmentación reveló perfiles asimétricos que un análisis univariado habría ocultado. Destacan especialmente **G3 (*Talento Académico Desbancarizado*)** —donde coexisten buenos puntajes con exclusión bancaria y sobrerrepresentación femenina— y **G4 (*Práctica Intensiva y Sobreconfianza*)**, donde el manejo diario de dinero y la máxima seguridad subjetiva no se traducen en liderazgo cognitivo.
+* **Coherencia externa y alcances metodológicos:** Aunque la región y el género no intervinieron en el cálculo de las distancias, su proyección ilustrativa mostró una asociación nítida y diferenciada (brecha geográfica horizontal sobre la Dimensión 1 y brecha de género vertical sobre la Dimensión 2), respaldando la validez sustantiva de los perfiles. Como cautela metodológica propia de las encuestas transversales PISA, estos grupos describen tipologías estructurales y patrones de asociación —no relaciones causales directas—, y su estabilidad frente a un mayor número de ejes retenidos podrá verificarse directamente en el análisis de sensibilidad.
+
 
 # Resumen Práctico y Conclusiones Ejecutivas
 
