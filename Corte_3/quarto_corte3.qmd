@@ -2754,4 +2754,3 @@ Para que una entidad educativa utilice este diagnóstico de forma rigurosa, conv
 
 
 
-# Paso 10 (Opcional) — Análisis de Sensibilidad aumentando el numero de dimensiones a retener
