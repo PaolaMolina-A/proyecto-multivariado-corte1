@@ -1322,63 +1322,7 @@ kable(
 
 La **Tabla 12** confirma el buen balance de la partición jerárquica inicial de los $6.429$ estudiantes: el **Grupo 2** ($1.646$ estudiantes, $25.60\%$) y el **Grupo 3** ($1.596$, $24.83\%$) reúnen juntos la mitad de la muestra, mientras que el **Grupo 1** ($1.086$, $16.89\%$), el **Grupo 4** ($1.067$, $16.60\%$) y el **Grupo 5** ($1.034$, $16.08\%$) conforman tres segmentos de tamaño similar. Estos cinco conglomerados constituyen el punto de partida directo para la consolidación por *k-means* del Paso 6.
 
-------------------------------------------------------------------------
 
-# Exportación de Empalme para la Segunda Parte 
-
-Para permitir que la segunda parte del documento se desarrolle de forma reproducible sin tener que repetir el cálculo del AFDM ni del árbol de Ward, guardamos dentro de `Corte_3/` el archivo **`insumos_puntos_6_a_9.rds`** con los cinco objetos requeridos (`base_afdm`, `res_afdm`, `ejes_ret`, `res_ward` y `k_optimo`).
-
-```{r}
-#| label: exportacion-empalme-rds
-#| echo: true
-
-saveRDS(
-  list(
-    base_afdm = base_afdm,
-    res_afdm  = res_afdm,
-    ejes_ret  = ejes_ret,
-    res_ward  = res_ward,
-    k_optimo  = k_optimo
-  ),
-  file = "insumos_puntos_6_a_9.rds"
-)
-
-# Verificación inmediata de integridad del archivo de empalme
-verif_rds <- readRDS("insumos_puntos_6_a_9.rds")
-
-tabla_empalme <- data.frame(
-  Objeto = names(verif_rds),
-  Clase  = sapply(verif_rds, function(x) paste(class(x), collapse = ", ")),
-  Detalle = c(
-    sprintf("%d filas x %d columnas (13 cuanti, 11 cuali activas, 3 sup.)", nrow(verif_rds$base_afdm), ncol(verif_rds$base_afdm)),
-    sprintf("AFDM definitivo sobre %d ejes (%.2f%% inercia total)", verif_rds$res_afdm$call$ncp, verif_rds$res_afdm$eig[verif_rds$ejes_ret, 3]),
-    sprintf("%d ejes factoriales retenidos", verif_rds$ejes_ret),
-    sprintf("Ward sin consolidar en %d grupos (inercia inter = %.4f)", length(levels(verif_rds$res_ward$data.clust$clust)), verif_rds$res_ward$call$bw.before.consol),
-    sprintf("%d grupos óptimos seleccionados en el Paso 5", verif_rds$k_optimo)
-  ),
-  row.names = NULL
-)
-
-kable(
-  tabla_empalme,
-  col.names = c("Objeto en RDS", "Clase en R", "Verificación de Contenido"),
-  align = c("l", "c", "l"),
-  caption = sprintf(
-    "Tabla 13. Verificación del archivo de empalme insumos_puntos_6_a_9.rds (%.2f MB)",
-    file.info("insumos_puntos_6_a_9.rds")$size / (1024^2)
-  )
-) %>%
-  kable_styling(
-    full_width = FALSE,
-    position = "center",
-    bootstrap_options = c("striped", "hover", "condensed")
-  ) %>%
-  column_spec(1, bold = TRUE, color = "#023047")
-```
-
-La **Tabla 13** verifica que el archivo `insumos_puntos_6_a_9.rds` se escribió y leyó correctamente en `Corte_3/`, conservando exactamente las $6.429$ observaciones y $27$ columnas de `base_afdm`, el objeto `res_afdm` sobre los $5$ ejes retenidos ($29.10\%$ de inercia), la partición inicial `res_ward` cortada en $5$ grupos ($B_5 = 5.3300$) y el valor `k_optimo = 5`. Con estos insumos es posible ejecutar directamente el Paso 6 (`HCPC(..., consol = TRUE)`) en una sesión independiente sin recalcular los pasos anteriores.
-
-------------------------------------------------------------------------
 
 <!--
 ===========================================================================
