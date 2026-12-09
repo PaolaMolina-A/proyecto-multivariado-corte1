@@ -38,7 +38,7 @@ Link a la página web:
 
 Link al video de youtube:
 
-<a>Video Presentación - Tercera Entrega</a>
+<a href="https://youtu.be/Hthn5i5vb5Q">Video Presentación - Tercera Entrega</a>
 
 ------------------------------------------------------------------------
 
